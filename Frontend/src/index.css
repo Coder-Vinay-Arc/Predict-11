@@ -1,0 +1,36 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: 'Poppins', sans-serif;
+
+  --color-primary: #0a1172;
+  --color-secondary: #1a237e;
+  --color-accent: #ff4f8b;
+  --color-highlight: #ffcc00;
+  --color-muted: #b0b3d6;
+}
+
+html {
+  scrollbar-width: thin;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background-color: var(--color-primary);
+  color: #fff;
+  font-family: var(--font-sans);
+}
+
+/* Shared look for cards, form fields and buttons, used on every page */
+@layer components {
+  .card {
+    @apply rounded-2xl border border-white/10 bg-secondary/70 p-5 shadow-lg backdrop-blur;
+  }
+  .field {
+    @apply rounded-lg border border-white/20 bg-primary/80 px-3 py-2 text-white outline-none focus:border-highlight;
+  }
+  .btn {
+    @apply inline-flex items-center justify-center rounded-lg bg-highlight px-6 py-2.5 font-bold text-black transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+}
