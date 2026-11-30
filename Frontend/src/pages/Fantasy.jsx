@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { getStatic, postJson } from '../api.js'
 import useAsync from '../hooks/useAsync.js'
 import { findTeam, logoUrl } from '../data/teams.js'
@@ -96,6 +96,7 @@ export default function Fantasy() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [result, setResult] = useState(null)
+  const resultRef = useRef(null)
 
   // Photos are optional, so a failed request is ignored
   useEffect(() => {
@@ -110,6 +111,13 @@ export default function Fantasy() {
       setTeam2(squads[1].team_name)
     }
   }, [squads, team1])
+
+  // Bring the prediction into view once it arrives
+  useEffect(() => {
+    if (result && resultRef.current) {
+      resultRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+  }, [result])
 
   if (squadsState.loading) return <Loading text="Loading squads..." />
   if (squadsState.error) return <ErrorMessage error={squadsState.error} />
@@ -208,7 +216,11 @@ export default function Fantasy() {
         )}
       </form>
 
-      {result && <Result result={result} images={images} />}
+      {result && (
+        <div ref={resultRef} className="scroll-mt-20">
+          <Result result={result} images={images} />
+        </div>
+      )}
     </div>
   )
 }

@@ -22,6 +22,22 @@ body {
   font-family: var(--font-sans);
 }
 
+:focus-visible {
+  outline: 2px solid var(--color-highlight);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: var(--color-accent);
+  color: #fff;
+}
+
+/* Dropdown lists follow the dark theme */
+select option {
+  background: var(--color-primary);
+  color: #fff;
+}
+
 /* Shared look for cards, form fields and buttons, used on every page */
 @layer components {
   .card {

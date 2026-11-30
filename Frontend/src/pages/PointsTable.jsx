@@ -34,11 +34,17 @@ export default function PointsTable() {
       ) : (
         <>
           <div className="card overflow-x-auto p-0">
-            <table className="w-full min-w-[640px] border-collapse">
+            <table className="w-full sm:min-w-[640px] border-collapse">
               <thead>
                 <tr className="bg-secondary text-sm text-muted">
                   {HEADINGS.map((h) => (
-                    <th key={h} scope="col" className={`px-3 py-3 ${h === 'Team' ? 'text-left' : 'text-center'}`}>
+                    <th
+                      key={h}
+                      scope="col"
+                      className={`px-2 py-3 sm:px-3 ${h === 'Team' ? 'text-left' : 'text-center'} ${
+                        h === 'T' || h === 'NR' ? 'hidden sm:table-cell' : ''
+                      }`}
+                    >
                       {h}
                     </th>
                   ))}

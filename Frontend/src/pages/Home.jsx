@@ -1,19 +1,10 @@
 import { Link } from 'react-router-dom'
-import { ArrowLeftRight, CalendarDays, Table2, Trophy, Users } from 'lucide-react'
 import { TEAMS, logoUrl } from '../data/teams.js'
-
-const FEATURES = [
-  { to: '/fantasy', title: 'Fantasy Team', text: 'Pick two teams and get the best Dream11 XI.', icon: Trophy },
-  { to: '/head-to-head', title: 'Head to Head', text: 'Batter vs bowler numbers from every IPL ball.', icon: ArrowLeftRight },
-  { to: '/matches', title: 'Matches', text: 'Fixtures and results.', icon: CalendarDays },
-  { to: '/squads', title: 'Squads', text: 'Every player, role and credit value.', icon: Users },
-  { to: '/points-table', title: 'Points Table', text: 'Where each team stands.', icon: Table2 },
-]
 
 export default function Home() {
   return (
-    <div className="space-y-16">
-      <section className="py-12 text-center">
+    <div className="flex min-h-[calc(100vh-15rem)] flex-col items-center justify-center gap-12 py-8 text-center">
+      <section>
         <h1 className="text-4xl font-extrabold uppercase tracking-wider drop-shadow-[0_0_15px_rgba(255,204,0,0.6)] sm:text-6xl">
           IPL Fantasy Team Predictor
         </h1>
@@ -23,28 +14,21 @@ export default function Home() {
         <Link to="/fantasy" className="btn mt-10 border-2 border-white text-lg uppercase tracking-widest">
           Create Your Team
         </Link>
+        <p className="mt-6 text-xs font-semibold uppercase tracking-[0.25em] text-white/70">
+          10 teams · 270K+ balls analysed · 18 seasons
+        </p>
       </section>
 
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {FEATURES.map(({ to, title, text, icon: Icon }) => (
-          <Link key={to} to={to} className="card transition hover:-translate-y-1 hover:border-highlight/60">
-            <Icon className="mb-3 text-highlight" />
-            <h2 className="text-lg font-bold">{title}</h2>
-            <p className="mt-1 text-sm text-muted">{text}</p>
-          </Link>
-        ))}
-      </section>
-
-      <section className="flex flex-wrap items-center justify-center gap-6">
+      <section className="flex flex-wrap items-center justify-center gap-x-8 gap-y-4">
         {TEAMS.map((team) => (
-          <img
-            key={team.code}
-            src={logoUrl(team)}
-            alt={team.name}
-            title={team.name}
-            loading="lazy"
-            className="h-16 w-16 object-contain drop-shadow-lg"
-          />
+          <Link key={team.code} to="/squads" title={team.name} className="transition hover:scale-110">
+            <img
+              src={logoUrl(team)}
+              alt={team.name}
+              loading="lazy"
+              className="h-14 w-14 object-contain drop-shadow-lg sm:h-16 sm:w-16"
+            />
+          </Link>
         ))}
       </section>
     </div>
