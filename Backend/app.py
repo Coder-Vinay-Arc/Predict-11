@@ -1,29 +1,71 @@
-from flask import Flask, jsonify, request, send_from_directory, send_file
+from flask import Flask, jsonify, request, send_from_directory, abort
+from werkzeug.exceptions import NotFound
 import requests
 from flask_cors import CORS
 import pandas as pd
 import numpy as np
 import json
 import os
+from functools import lru_cache
 
-app = Flask(__name__, static_folder='Static')
-CORS(app, resources={r"/*": {"origins": "*"}})
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+PUBLIC_DIR = os.path.join(BASE_DIR, 'Static', 'public')
+
+# static_folder=None so only the /static route below handles these URLs
+app = Flask(__name__, static_folder=None)
+# Set ALLOWED_ORIGINS (comma separated) to the frontend's address once it is deployed
+CORS(app, resources={r"/*": {"origins": os.environ.get('ALLOWED_ORIGINS', '*').split(',')}})
 
 # Route to serve static files from the public folder
+# /static/<file> is looked up in Static/public, then Static (flags).
+# Teams/ and team_logos/ live in the Backend folder, so each is its own root.
+STATIC_ROOTS = [PUBLIC_DIR, os.path.join(BASE_DIR, 'Static')]
+SHARED_DIRS = ('Teams', 'team_logos')
+# Too big to send as a response (Vercel caps those at 4.5 MB); head-to-head numbers come from /analyze
+BLOCKED_STATIC = {'deliveries.csv'}
+
 @app.route('/static/<path:filename>')
 def serve_static(filename):
-    return send_from_directory('Static/public', filename)
+    if filename in BLOCKED_STATIC:
+        abort(404)
+    for root in STATIC_ROOTS:
+        try:
+            return send_from_directory(root, filename)
+        except NotFound:
+            continue
+    folder, _, rest = filename.partition('/')
+    if folder in SHARED_DIRS and rest:
+        return send_from_directory(os.path.join(BASE_DIR, folder), rest)
+    abort(404)
 
-# Serve any JSON or CSV file from the root directory
 @app.route('/api/fantasy_team')
-def fansty_team():
-    from team import main  # Import the main function from team.py
-    result = main()        # Call the main function
-    return jsonify(result) # Return the result as JSON
+def fantasy_team():
+    """Prediction for the sample match defined in team.py"""
+    from team import predict_team, DEFAULT_MATCH
+    return jsonify(predict_team(**DEFAULT_MATCH))
 
-@app.route('/<path:filename>')
-def serve_static_file(filename):
-    return send_from_directory(os.getcwd(), filename)
+@app.route('/api/predict', methods=['POST'])
+def predict():
+    """Predict a Dream11 team for any match.
+
+    Body: {"team1", "team2", "venue", "team1_playing11": [11 x "Name(Role)"], "team2_playing11": [11 x ...]}
+    """
+    from team import predict_team
+    data = request.get_json(silent=True) or {}
+    team1, team2, venue = data.get('team1'), data.get('team2'), data.get('venue')
+    xi1, xi2 = data.get('team1_playing11'), data.get('team2_playing11')
+
+    if not (team1 and team2 and venue):
+        return jsonify({'error': 'team1, team2 and venue are required'}), 400
+    for xi in (xi1, xi2):
+        if not isinstance(xi, list) or len(xi) != 11 or not all(isinstance(p, str) and p.strip() for p in xi):
+            return jsonify({'error': 'team1_playing11 and team2_playing11 must each be a list of exactly 11 player names'}), 400
+
+    try:
+        return jsonify(predict_team(team1, team2, venue, xi1, xi2))
+    except Exception:
+        app.logger.exception('Prediction failed')
+        return jsonify({'error': 'Could not predict a team for this match'}), 500
 
 @app.route('/api/test')
 def serve():
@@ -31,7 +73,7 @@ def serve():
 
 @app.route('/api/ipl_matches')
 def serve_match():
-    with open('Static/public/ipl_matches_2025.json') as f:
+    with open(os.path.join(PUBLIC_DIR, 'ipl_matches_2025.json')) as f:
         data = json.load(f)
     return jsonify(data)
 
@@ -51,26 +93,25 @@ def live_matches():
             print(f"External API error: {str(e)}")
 
         # Fallback to local JSON file if external API fails
-        with open('Static/public/ipl_matches_2025.json', 'r') as f:
+        with open(os.path.join(PUBLIC_DIR, 'ipl_matches_2025.json'), 'r') as f:
             data = json.load(f)
         return jsonify(data)
 
-    except Exception as e:
-        return jsonify({'error': str(e), 'message': 'Unable to load match data'}), 500
+    except Exception:
+        app.logger.exception('Could not load match data')
+        return jsonify({'message': 'Unable to load match data'}), 500
 
 
 @app.route('/points_table')
 def points_table():
     api_url = 'https://cf-gotham.sportskeeda.com/cricket/ipl/points-table'
-    # Use a CORS proxy
-    proxy_url = f'https://corsproxy.io/?{api_url}'
     try:
         headers = {
             'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
             'Accept': 'application/json',
             'Referer': 'https://www.sportskeeda.com/'
         }
-        response = requests.get(proxy_url, headers=headers)
+        response = requests.get(api_url, headers=headers, timeout=5)
         response.raise_for_status()
         data = response.json()
         # Flatten the group if needed
@@ -88,12 +129,15 @@ def points_table():
 
     return jsonify({'points': points})
 
-# Create a directory to store JSON results if it doesn't exist
-RESULTS_DIR = "results"
-os.makedirs(RESULTS_DIR, exist_ok=True)
+@lru_cache(maxsize=1)
+def load_deliveries():
+    """Ball-by-ball data, read once and kept in memory"""
+    return pd.read_csv(os.path.join(PUBLIC_DIR, 'deliveries.csv'),
+                       usecols=['batter', 'bowler', 'batsman_runs', 'extras_type', 'player_dismissed'])
+
 @app.route('/analyze', methods=['POST'])
 def analyze():
-    data = request.json
+    data = request.get_json(silent=True) or {}
     batter_name = data.get('batter')
     bowler_name = data.get('bowler')
 
@@ -101,43 +145,16 @@ def analyze():
         return jsonify({'error': 'Both batsman and bowler names are required'}), 400
 
     try:
-        result = analyze_batter_vs_bowler("deliveries.csv", batter_name, bowler_name)
-        if result is None:
-            return jsonify({'error': f'No head-to-head data found between {batter_name} and {bowler_name}.'}), 404
+        result = analyze_batter_vs_bowler(load_deliveries(), batter_name, bowler_name)
+    except Exception:
+        app.logger.exception('Head-to-head analysis failed')
+        return jsonify({'error': 'Could not analyse this batter and bowler'}), 500
 
-        # Save the result to a JSON file
-        filename = f"{batter_name.replace(' ', '')}_vs_{bowler_name.replace(' ', '')}.json"
-        filepath = os.path.join(RESULTS_DIR, filename)
+    if result is None:
+        return jsonify({'error': f'No head-to-head data found between {batter_name} and {bowler_name}.'}), 404
+    return jsonify(result)
 
-        with open(filepath, 'w') as f:
-            json.dump(result, f)
-
-        # Return the filename so the frontend knows which file to request
-        return jsonify({'filename': filename})
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
-
-@app.route('/results/<filename>', methods=['GET'])
-def get_result(filename):
-    filepath = os.path.join(RESULTS_DIR, filename)
-    if os.path.exists(filepath):
-        return send_file(filepath, mimetype='application/json')
-    else:
-        return jsonify({'error': 'File not found'}), 404
-
-@app.route('/head_to_head', methods=['GET', 'POST'])
-def head_to_head():
-    h2h = None
-    if request.method == 'POST':
-        player1 = request.form.get('player1')
-        player2 = request.form.get('player2')
-        # TODO: Fetch head-to-head data for player1 and player2 and assign to h2h
-        # For now, just return the player names to show they're being used
-        h2h = {'player1': player1, 'player2': player2, 'message': 'Head-to-head data will be implemented later'}
-    return jsonify({'h2h': h2h})
-
-def analyze_batter_vs_bowler(file, batter_name, bowler_name):
-    df = pd.read_csv(file)
+def analyze_batter_vs_bowler(df, batter_name, bowler_name):
     # Filter only the relevant head-to-head deliveries
     head_to_head = df[(df['batter'] == batter_name) & (df['bowler'] == bowler_name)].copy()
 
@@ -178,6 +195,6 @@ def analyze_batter_vs_bowler(file, batter_name, bowler_name):
     return summary
 @app.route('/player_images.json')
 def serve_player_images():
-    return send_from_directory('.', 'player_images.json')
+    return send_from_directory(os.path.join(BASE_DIR, 'Static', 'public'), 'player_images.json')
 if __name__ == '__main__':
-    app.run(debug=True, host="0.0.0.0", port=5000)
+    app.run(debug=True, host="127.0.0.1", port=5000)

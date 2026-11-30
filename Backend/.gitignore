@@ -34,3 +34,6 @@ env/
 # OS specific
 .DS_Store
 Thumbs.db
+
+# Generated head-to-head results (old versions of the app wrote these)
+results/
