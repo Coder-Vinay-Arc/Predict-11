@@ -907,8 +907,6 @@
 <script type="module">
   import config from './config.js';
 
-  let deliveries = [];
-  let csvLoaded = false;
   let playerImages = {};
   let teamData = {};
   const form = document.getElementById('h2h-form');
@@ -1002,29 +1000,9 @@
       });
   });
 
-  // Load deliveries data
-  fetch(`${config.staticBaseUrl}/deliveries.csv`)
-    .then(response => response.text())
-    .then(data => {
-      Papa.parse(data, {
-        header: true,
-        skipEmptyLines: true,
-        complete: function(results) {
-          deliveries = results.data;
-          csvLoaded = true;
-          console.log("Deliveries data loaded");
-          checkAllDataLoaded();
-        }
-      });
-    })
-    .catch(error => {
-      console.error("Error loading deliveries data:", error);
-      form.querySelector('button[type="submit"]').textContent = "Error Loading Data";
-    });
-
   // Check if all data is loaded
   function checkAllDataLoaded() {
-    if (csvLoaded && Object.keys(playerImages).length > 0 && loadedTeams === teams.length) {
+    if (Object.keys(playerImages).length > 0 && loadedTeams === teams.length) {
       form.querySelector('button[type="submit"]').disabled = false;
       form.querySelector('button[type="submit"]').textContent = "Analyze Matchup";
     }
@@ -1047,7 +1025,7 @@
     return teamClasses[teamCode] || '';
   }
 
-  document.getElementById('h2h-form').onsubmit = function(e) {
+  document.getElementById('h2h-form').onsubmit = async function(e) {
     e.preventDefault();
     const batterInput = document.getElementById('batter').value.trim();
     const bowlerInput = document.getElementById('bowler').value.trim();
@@ -1084,36 +1062,28 @@
     if (leftTeamClass) document.getElementById('left-player').classList.add(leftTeamClass);
     if (rightTeamClass) document.getElementById('right-player').classList.add(rightTeamClass);
 
-    // Calculate stats dynamically
-    const headToHead = deliveries.filter(row =>
-      row.batter === batterData.dataName && row.bowler === bowlerData.dataName &&
-      (!['wides', 'legbyes', 'byes'].includes(row.extras_type) || row.extras_type === "")
-    );
+    // Ask the backend for the head-to-head numbers
+    let stats = null;
+    try {
+      const res = await fetch(`${config.apiBaseUrl}/analyze`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ batter: batterData.dataName, bowler: bowlerData.dataName })
+      });
+      if (res.ok) stats = await res.json();
+    } catch (error) {
+      console.error('Error loading head-to-head data:', error);
+    }
 
-    if (headToHead.length === 0) {
+    if (!stats) {
       document.getElementById('h2h-stats-table').innerHTML = `<tr><td colspan='12' style='color:#d32f2f;text-align:center;padding:20px;'>No data found for ${batterInput} vs ${bowlerInput}.</td></tr>`;
     } else {
-      const totalBalls = headToHead.length;
-      const dotBalls = headToHead.filter(row => row.batsman_runs === "0").length;
-      const runs = headToHead.reduce((sum, row) => sum + parseInt(row.batsman_runs), 0);
-      const dismissals = headToHead.filter(row => row.player_dismissed === batterData.dataName).length;
-      const runCounts = { 1: 0, 2: 0, 3: 0, 4: 0, 6: 0 };
-
-      headToHead.forEach(row => {
-        const r = parseInt(row.batsman_runs);
-        if (runCounts.hasOwnProperty(r)) runCounts[r]++;
-      });
-
-      const strikeRate = ((runs / totalBalls) * 100).toFixed(2);
-      const average = dismissals > 0 ? (runs / dismissals).toFixed(2) : runs;
-      const boundaryPct = (((runCounts[4] + runCounts[6]) / totalBalls) * 100).toFixed(2);
-
       document.getElementById('h2h-stats-table').innerHTML = `
         <tr>
           <th>Balls</th><th>Dots</th><th>Runs</th><th>1s</th><th>2s</th><th>3s</th><th>4s</th><th>6s</th><th>Out</th><th>SR</th><th>Avg</th><th>B%</th>
         </tr>
         <tr>
-          <td>${totalBalls}</td><td>${dotBalls}</td><td>${runs}</td><td>${runCounts[1]}</td><td>${runCounts[2]}</td><td>${runCounts[3]}</td><td>${runCounts[4]}</td><td>${runCounts[6]}</td><td>${dismissals}</td><td>${strikeRate}</td><td>${average}</td><td>${boundaryPct}%</td>
+          <td>${stats['Balls Faced']}</td><td>${stats['Dot Balls']}</td><td>${stats['Total Runs']}</td><td>${stats['1s']}</td><td>${stats['2s']}</td><td>${stats['3s']}</td><td>${stats['4s']}</td><td>${stats['6s']}</td><td>${stats['Dismissals']}</td><td>${Number(stats['Strike Rate']).toFixed(2)}</td><td>${Number(stats['Average']).toFixed(2)}</td><td>${Number(stats['Boundary %']).toFixed(2)}%</td>
         </tr>
       `;
     }
@@ -1144,7 +1114,7 @@
         if (data.team) {
           const teamName = Object.keys(teamShortNames).find(key => teamShortNames[key] === data.team);
           if (teamName) {
-            result.teamLogo = `team_logos/${teamName.split('-').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join('_')}.png`;
+            result.teamLogo = `${config.staticBaseUrl}/team_logos/${teamName.split('-').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join('_')}.png`;
           }
         }
         break;

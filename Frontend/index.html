@@ -407,6 +407,12 @@
         </div>
     </div> -->
     
+    <script type="module">
+        import config from './config.js';
+        document.querySelectorAll('img[src^="team_logos/"]').forEach(img => {
+            img.src = `${config.staticBaseUrl}/${img.getAttribute('src')}`;
+        });
+    </script>
     <script>
         // Add animations on page load
         document.addEventListener('DOMContentLoaded', () => {

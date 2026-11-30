@@ -429,6 +429,15 @@
         .team-RR { border-left: 6px solid var(--rr-color); }
         .team-LSG { border-left: 6px solid var(--lsg-color); }
         .team-GT { border-left: 6px solid var(--gt-color); }
+
+        .team-PBKS { border-left: 6px solid var(--pk-color); }
+
+        .predict-form { background: rgba(255,255,255,0.05); padding: 20px; border-radius: 12px; margin-bottom: 24px; }
+        .predict-row { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; align-items: flex-start; }
+        .xi-box { flex: 1; min-width: 260px; max-height: 260px; overflow: auto; }
+        .pick { display: block; padding: 2px 0; }
+        .predict-form select, .predict-form button { padding: 8px 12px; border-radius: 8px; }
+        #predict-msg { margin-top: 10px; font-weight: 600; }
     </style>
 </head>
 <body>
@@ -436,6 +445,22 @@
         <header>
             <h1>IPL Fantasy Dream11 Team</h1>
         </header>
+
+        <div class="predict-form">
+            <h2>Predict a Match</h2>
+            <div class="predict-row">
+                <select id="team1-select"></select>
+                <span>vs</span>
+                <select id="team2-select"></select>
+                <select id="venue-select"></select>
+            </div>
+            <div class="predict-row">
+                <div id="xi1" class="xi-box"></div>
+                <div id="xi2" class="xi-box"></div>
+            </div>
+            <button id="predict-btn">Predict Dream11 Team</button>
+            <div id="predict-msg"></div>
+        </div>
 
         <div id="loading">Loading team data...</div>
 
@@ -504,6 +529,76 @@
 
         // Global variable to store player images
         let playerImages = {};
+
+        const VENUES = [
+            'Wankhede Stadium, Mumbai', 'Eden Gardens, Kolkata', 'Narendra Modi Stadium, Ahmedabad',
+            'MA Chidambaram Stadium, Chepauk, Chennai', 'M Chinnaswamy Stadium, Bengaluru',
+            'Arun Jaitley Stadium, Delhi', 'Sawai Mansingh Stadium, Jaipur',
+            'Rajiv Gandhi International Stadium', 'Ekana', 'Maharaja Yadavindra Singh',
+            'Barsapara', 'Dr DY Patil'
+        ];
+        const squads = {};
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            const res = await fetch('squads.json');
+            const data = await res.json();
+            data.squads.forEach(t => { squads[t.team_name] = t.players; });
+
+            const names = Object.keys(squads);
+            const t1 = document.getElementById('team1-select');
+            const t2 = document.getElementById('team2-select');
+            t1.innerHTML = t2.innerHTML = names.map(n => `<option>${n}</option>`).join('');
+            t2.selectedIndex = 1;
+            document.getElementById('venue-select').innerHTML = VENUES.map(v => `<option>${v}</option>`).join('');
+
+            renderSquad('xi1', t1.value);
+            renderSquad('xi2', t2.value);
+            t1.addEventListener('change', () => renderSquad('xi1', t1.value));
+            t2.addEventListener('change', () => renderSquad('xi2', t2.value));
+            document.getElementById('predict-btn').addEventListener('click', predict);
+        });
+
+        function renderSquad(boxId, teamName) {
+            document.getElementById(boxId).innerHTML = (squads[teamName] || []).map(p =>
+                `<label class="pick"><input type="checkbox" value="${p.name}(${p.role})"> ${p.name} <small>${p.role}</small></label>`
+            ).join('');
+        }
+
+        function selectedXI(boxId) {
+            return [...document.querySelectorAll(`#${boxId} input:checked`)].map(i => i.value);
+        }
+
+        async function predict() {
+            const msg = document.getElementById('predict-msg');
+            const team1 = document.getElementById('team1-select').value;
+            const team2 = document.getElementById('team2-select').value;
+            const venue = document.getElementById('venue-select').value;
+            const xi1 = selectedXI('xi1');
+            const xi2 = selectedXI('xi2');
+
+            if (team1 === team2) { msg.textContent = 'Do alag teams chuno'; return; }
+            if (xi1.length !== 11 || xi2.length !== 11) {
+                msg.textContent = `Har team ke exactly 11 players chuno (abhi ${xi1.length} aur ${xi2.length})`;
+                return;
+            }
+
+            msg.textContent = 'Predicting...';
+            try {
+                const res = await fetch(`${config.apiBaseUrl}/api/predict`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ team1, team2, venue, team1_playing11: xi1, team2_playing11: xi2 })
+                });
+                const data = await res.json();
+                if (!res.ok) { msg.textContent = data.error || 'Prediction fail ho gayi'; return; }
+                msg.textContent = '';
+                displayTeam(data);
+                document.getElementById('loading').style.display = 'none';
+                document.getElementById('team-container').style.display = 'grid';
+            } catch (e) {
+                msg.textContent = 'Backend se connect nahi hua. python app.py chal raha hai?';
+            }
+        }
 
         document.addEventListener('DOMContentLoaded', function() {
             // First fetch the player images data
@@ -693,6 +788,7 @@
                 'DC': 'Delhi_Capitals',
                 'SRH': 'Sunrisers_Hyderabad',
                 'PK': 'Punjab_Kings',
+                'PBKS': 'Punjab_Kings',
                 'RR': 'Rajasthan_Royals',
                 'LSG': 'Lucknow_Super_Giants',
                 'GT': 'Gujarat_Titans'

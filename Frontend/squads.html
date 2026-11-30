@@ -527,7 +527,8 @@
         <button id="back-btn" style="display:none;">Back to Teams</button>
     </div>
     
-    <script>
+    <script type="module">
+        import config from './config.js';
         // Team color mapping
         const teamColors = {
             "Chennai Super Kings": "#FFCC00",
@@ -579,7 +580,7 @@
                         const teamName = teamObj.team_name;
                         const teamShortName = getTeamShortName(teamName);
                         const flagFileName = teamName.replace(/ /g, '_') + '.png';
-                        const flagPath = `../Backend/flags/${flagFileName}`;
+                        const flagPath = `${config.staticBaseUrl}/flags/${flagFileName}`;
                         
                         const card = document.createElement('div');
                         card.className = `squad-card ${teamShortName}`;

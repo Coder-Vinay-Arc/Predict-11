@@ -1,28 +1,13 @@
-// Configuration for different environments
-const config = {
-    // Development environment (local)
-    development: {
-        apiBaseUrl: 'http://localhost:5000',
-        staticBaseUrl: '../Backend/Static/public'
-    },
-    
-    // Production environment (deployed)
-    production: {
-        apiBaseUrl: 'https://predict-11.onrender.com', // Replace with your actual Render domain
-        staticBaseUrl: 'https://predict-11.onrender.com/static'
-    }
-};
+// Where the backend lives. Set PRODUCTION_API_URL to the backend's Vercel address.
+const PRODUCTION_API_URL = 'https://REPLACE-WITH-BACKEND-URL.vercel.app';
+const LOCAL_API_URL = 'http://localhost:5000';
 
-// Determine current environment
-// In a real app, you might want to use environment variables or build flags
-const isProduction = window.location.hostname !== 'localhost' && 
+const isProduction = window.location.hostname !== 'localhost' &&
                     !window.location.hostname.includes('127.0.0.1');
+const apiBaseUrl = isProduction ? PRODUCTION_API_URL : LOCAL_API_URL;
 
-// Export the appropriate configuration
-const currentConfig = isProduction ? config.production : config.development;
-
-console.log(`Running in ${isProduction ? 'production' : 'development'} mode`);
-console.log(`API Base URL: ${currentConfig.apiBaseUrl}`);
-console.log(`Static Base URL: ${currentConfig.staticBaseUrl}`);
-
-export default currentConfig;
+export default {
+    apiBaseUrl,
+    // The backend serves data files, flags, team logos and squads under /static
+    staticBaseUrl: `${apiBaseUrl}/static`
+};
