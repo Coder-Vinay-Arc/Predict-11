@@ -9,7 +9,7 @@ import os
 from functools import lru_cache
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-PUBLIC_DIR = os.path.join(BASE_DIR, 'Static', 'public')
+DATA_DIR = os.path.join(BASE_DIR, 'Static', 'data')
 
 # static_folder=None so only the /static route below handles these URLs
 app = Flask(__name__, static_folder=None)
@@ -17,9 +17,9 @@ app = Flask(__name__, static_folder=None)
 CORS(app, resources={r"/*": {"origins": os.environ.get('ALLOWED_ORIGINS', '*').split(',')}})
 
 # Route to serve static files from the public folder
-# /static/<file> is looked up in Static/public, then Static (flags).
+# /static/<file> is looked up in Static/data, then Static (flags).
 # Teams/ and team_logos/ live in the Backend folder, so each is its own root.
-STATIC_ROOTS = [PUBLIC_DIR, os.path.join(BASE_DIR, 'Static')]
+STATIC_ROOTS = [DATA_DIR, os.path.join(BASE_DIR, 'Static')]
 SHARED_DIRS = ('Teams', 'team_logos')
 # Too big to send as a response (Vercel caps those at 4.5 MB); head-to-head numbers come from /analyze
 BLOCKED_STATIC = {'deliveries.csv'}
@@ -73,7 +73,7 @@ def serve():
 
 @app.route('/api/ipl_matches')
 def serve_match():
-    with open(os.path.join(PUBLIC_DIR, 'ipl_matches_2025.json')) as f:
+    with open(os.path.join(DATA_DIR, 'ipl_matches_2025.json')) as f:
         data = json.load(f)
     return jsonify(data)
 
@@ -93,7 +93,7 @@ def live_matches():
             print(f"External API error: {str(e)}")
 
         # Fallback to local JSON file if external API fails
-        with open(os.path.join(PUBLIC_DIR, 'ipl_matches_2025.json'), 'r') as f:
+        with open(os.path.join(DATA_DIR, 'ipl_matches_2025.json'), 'r') as f:
             data = json.load(f)
         return jsonify(data)
 
@@ -132,7 +132,7 @@ def points_table():
 @lru_cache(maxsize=1)
 def load_deliveries():
     """Ball-by-ball data, read once and kept in memory"""
-    return pd.read_csv(os.path.join(PUBLIC_DIR, 'deliveries.csv'),
+    return pd.read_csv(os.path.join(DATA_DIR, 'deliveries.csv'),
                        usecols=['batter', 'bowler', 'batsman_runs', 'extras_type', 'player_dismissed'])
 
 @app.route('/analyze', methods=['POST'])
@@ -195,6 +195,6 @@ def analyze_batter_vs_bowler(df, batter_name, bowler_name):
     return summary
 @app.route('/player_images.json')
 def serve_player_images():
-    return send_from_directory(os.path.join(BASE_DIR, 'Static', 'public'), 'player_images.json')
+    return send_from_directory(os.path.join(BASE_DIR, 'Static', 'data'), 'player_images.json')
 if __name__ == '__main__':
     app.run(debug=True, host="127.0.0.1", port=5000)

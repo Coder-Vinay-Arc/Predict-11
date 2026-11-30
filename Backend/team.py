@@ -4,7 +4,7 @@ import numpy as np
 import os
 from io import StringIO
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DATA_DIR = os.path.join(BASE_DIR, 'Static', 'public')
+DATA_DIR = os.path.join(BASE_DIR, 'Static', 'data')
 from collections import defaultdict
 import argparse
 import difflib
