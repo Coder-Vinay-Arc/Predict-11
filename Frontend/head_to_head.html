@@ -1037,13 +1037,13 @@
     // Fill left card (batter)
     document.getElementById('left-name').textContent = batterData.displayName || batterInput;
     document.getElementById('left-team').textContent = batterData.team || '';
-    document.getElementById('left-flag').src = batterData.img || (batterData.team ? `${config.staticBaseUrl}/flags/${batterData.team}.png` : `${config.staticBaseUrl}/player_default.png`);
+    document.getElementById('left-flag').src = batterData.img || (batterData.team ? `${config.staticBaseUrl}/flags/${batterData.team}.jpg` : `${config.staticBaseUrl}/player_default.png`);
     document.getElementById('left-flag').alt = `${batterData.displayName || batterInput} Image`;
 
     // Fill right card (bowler)
     document.getElementById('right-name').textContent = bowlerData.displayName || bowlerInput;
     document.getElementById('right-team').textContent = bowlerData.team || '';
-    document.getElementById('right-flag').src = bowlerData.img || (bowlerData.team ? `${config.staticBaseUrl}/flags/${bowlerData.team}.png` : `${config.staticBaseUrl}/player_default.png`);
+    document.getElementById('right-flag').src = bowlerData.img || (bowlerData.team ? `${config.staticBaseUrl}/flags/${bowlerData.team}.jpg` : `${config.staticBaseUrl}/player_default.png`);
     document.getElementById('right-flag').alt = `${bowlerData.displayName || bowlerInput} Image`;
 
     // Apply team-specific styling to player cards

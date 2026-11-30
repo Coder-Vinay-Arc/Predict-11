@@ -579,7 +579,7 @@
                     squadsArr.forEach((teamObj) => {
                         const teamName = teamObj.team_name;
                         const teamShortName = getTeamShortName(teamName);
-                        const flagFileName = teamName.replace(/ /g, '_') + '.png';
+                        const flagFileName = teamName.replace(/ /g, '_') + '.jpg';
                         const flagPath = `${config.staticBaseUrl}/flags/${flagFileName}`;
                         
                         const card = document.createElement('div');

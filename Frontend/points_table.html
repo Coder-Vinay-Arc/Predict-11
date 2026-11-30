@@ -495,7 +495,7 @@ fetch(`${config.staticBaseUrl}/points_table.json`)
                         <td class="rank-cell">${team.position || ''}</td>
                         <td>
                             <div class="team-cell">
-                                <img src="${config.staticBaseUrl}/flags/${team.team_name.replace(/ /g, '_')}.png" alt="${team.team_name}" class="team-logo" onerror="this.src=`${config.staticBaseUrl}/team_logos/default.png`">
+                                <img src="${config.staticBaseUrl}/flags/${team.team_name.replace(/ /g, '_')}.jpg" alt="${team.team_name}" class="team-logo" onerror="this.src=`${config.staticBaseUrl}/team_logos/default.png`">
                                 <span class="team-name">${team.team_name || ''}</span>
                             </div>
                         </td>
