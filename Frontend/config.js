@@ -1,5 +1,5 @@
 // Where the backend lives. Set PRODUCTION_API_URL to the backend's Vercel address.
-const PRODUCTION_API_URL = 'https://REPLACE-WITH-BACKEND-URL.vercel.app';
+const PRODUCTION_API_URL = 'https://predict-11.vercel.app';
 const LOCAL_API_URL = 'http://localhost:5000';
 
 const isProduction = window.location.hostname !== 'localhost' &&
