@@ -58,6 +58,7 @@ Predict-11/
 ├── Backend/
 │   ├── app.py              Flask routes: predict, analyze, matches, points table, static files
 │   ├── team.py             The predictor: name matching, scoring, team selection
+│   ├── tests/              pytest tests for the predictor rules and the API
 │   ├── Static/data/        Ball-by-ball CSV, player stats caches, schedule, points table, squads
 │   ├── Static/flags/       Team flag images
 │   ├── Teams/              One squad CSV per team (role, credits, overseas flag, scorecard name)
@@ -110,6 +111,14 @@ npm install
 npm run dev
 ```
 
+To run the backend tests:
+
+```bash
+cd Backend
+pip install -r requirements-dev.txt
+python -m pytest
+```
+
 In development the frontend calls `http://localhost:5000`. Set `VITE_API_URL` (for example in `Frontend/.env.local`) to point it at another backend.
 
 ## Deploy
@@ -133,7 +142,7 @@ Both halves are separate Vercel projects imported from this repository:
 - Refresh the schedule, squads and points table for the current season
 - Rebuild the stats caches from raw data so every squad player is covered
 - Backtest the ratings against past matches and tune the weights
-- Add tests for the predictor and the API
+- Add tests for the frontend and for the head-to-head numbers
 
 ## Credits
 
