@@ -102,30 +102,40 @@ def live_matches():
         return jsonify({'message': 'Unable to load match data'}), 500
 
 
+def flatten_points(data):
+    """Team rows from the points-table JSON (the same shape from the upstream API and the saved file)"""
+    points = []
+    if data.get('table') and 'table' in data['table'][0]:
+        for team in data['table'][0]['table']:
+            if 'group' in team:
+                points.extend(team['group'])
+            else:
+                points.append(team)
+    return points
+
 @app.route('/points_table')
 def points_table():
     api_url = 'https://cf-gotham.sportskeeda.com/cricket/ipl/points-table'
+    headers = {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
+        'Accept': 'application/json',
+        'Referer': 'https://www.sportskeeda.com/'
+    }
+    points = []
     try:
-        headers = {
-            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
-            'Accept': 'application/json',
-            'Referer': 'https://www.sportskeeda.com/'
-        }
         response = requests.get(api_url, headers=headers, timeout=5)
         response.raise_for_status()
-        data = response.json()
-        # Flatten the group if needed
-        points = []
-        if 'table' in data and data['table'] and 'table' in data['table'][0]:
-            for team in data['table'][0]['table']:
-                if 'group' in team:
-                    points.extend(team['group'])
-                else:
-                    points.append(team)
-        print("API data fetched successfully:", len(points), "teams")
-    except Exception as e:
-        points = []
-        print(f"Error fetching points table: {e}")
+        points = flatten_points(response.json())
+    except Exception:
+        app.logger.exception('Could not fetch the live points table')
+
+    if not points:
+        # Live feed is down or empty, so use the saved table
+        try:
+            with open(os.path.join(DATA_DIR, 'points_table.json'), 'r', encoding='utf-8') as f:
+                points = flatten_points(json.load(f))
+        except Exception:
+            app.logger.exception('Could not load the saved points table')
 
     return jsonify({'points': points})
 

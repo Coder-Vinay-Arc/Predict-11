@@ -69,7 +69,24 @@ def sum_per_combination(values, combos):
 
 
 class Dream11Predictor:
+    # Data read from disk never changes while the server runs, so it is loaded once and shared
+    _static_cache = {}
+    _STATIC_FIELDS = ('batter_data', 'bowler_data', 'teams_data', 'batter_keys',
+                      'bowler_keys', 'squad_index', 'scorecard_names')
+
     def __init__(self, batter_data_path, bowler_data_path, teams_folder_path):
+        cache_key = (batter_data_path, bowler_data_path, teams_folder_path)
+        if cache_key not in Dream11Predictor._static_cache:
+            self.load_static_data(batter_data_path, bowler_data_path, teams_folder_path)
+            Dream11Predictor._static_cache[cache_key] = {f: getattr(self, f) for f in self._STATIC_FIELDS}
+        else:
+            for field, value in Dream11Predictor._static_cache[cache_key].items():
+                setattr(self, field, value)
+        self.scorecard_cache = {}
+
+        self.reset()
+
+    def load_static_data(self, batter_data_path, bowler_data_path, teams_folder_path):
         with open(batter_data_path, 'r') as f:
             self.batter_data = json.load(f)
 
@@ -87,9 +104,6 @@ class Dream11Predictor:
         for data in (self.batter_data, self.bowler_data):
             for stats in data.values():
                 self.scorecard_names.update(stats.get('head_to_head') or {})
-        self.scorecard_cache = {}
-
-        self.reset()
 
     def reset(self):
         self.player_scores = {}
