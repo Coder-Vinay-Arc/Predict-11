@@ -27,6 +27,20 @@
   <img src="docs/screenshots/fantasy.jpg" alt="Fantasy team prediction" width="49%" />
   <img src="docs/screenshots/head-to-head.jpg" alt="Head to head analysis" width="49%" />
 </p>
+<p>
+  <img src="docs/screenshots/squads.jpg" alt="Squads" width="49%" />
+  <img src="docs/screenshots/points-table.jpg" alt="Points table" width="49%" />
+</p>
+
+## Highlights
+
+- **Data-driven ratings.** Built on about 271,000 IPL deliveries (2008 to 2025), not guesses.
+- **Rule-aware team builder.** The result always obeys the Dream11 limits: 100 credits, at most 7 players from one team and the role limits.
+- **Works with sparse data.** Players with little history fall back on their credit value instead of getting a zero rating.
+- **Name matching.** Squad files, stats caches and scorecards spell names differently (`SA Yadav` and `Suryakumar Yadav`); they are matched to the same player.
+- **Resilient.** The points table and fixtures fall back to saved data when the live feed is down.
+- **Fast.** Static data is loaded once per server process, and every request gets its own fresh predictor state.
+- **Tested.** pytest tests cover the Dream11 rules, input validation and the fallbacks.
 
 ## How the prediction works
 
@@ -45,6 +59,13 @@ The team is then chosen by checking every possible 11 (about 700,000 combination
 - role limits: 1-4 wicketkeepers, 3-6 batters, 1-4 all-rounders, 3-6 bowlers
 
 The two highest-rated players become the captain and vice-captain.
+
+### Design choices
+
+- **Z-scores.** Batting and bowling numbers are on different scales, so each signal is standardised across the 22 players before the weights are applied.
+- **Brute force over a knapsack solver.** With 22 players there are about 700,000 possible elevens. Checking all of them with NumPy takes well under a second and handles the credit, team and role limits together, so the answer is exactly the best valid team.
+- **Credits as a prior.** A player's credit value reflects how good Dream11 expects them to be, so it keeps thin-data players sensible.
+- **Relaxed rules as a last resort.** If the chosen XIs cannot satisfy the role limits, the limits are relaxed instead of returning no team.
 
 ## Architecture
 
@@ -132,16 +153,17 @@ Both halves are separate Vercel projects imported from this repository:
 
 ## Data and limitations
 
-- The ball-by-ball file covers IPL 2008 to 2025 (about 271,000 deliveries). The squads, schedule and points table are from the **2025 season**.
+- The ball-by-ball file covers IPL 2008 to 2025 (about 271,000 deliveries). The squads, schedule and points table are from the **2025 season**, and are kept as they are until the 2026 squads are known.
 - The venue and recent-form caches cover about 100 batters and 120 bowlers. Players outside them are rated mostly on their credit value.
 - The weights above are hand-picked and have not been backtested against real Dream11 scores.
 - Dream11's rules and credit values change between seasons, so check them against the app before relying on a team.
 
 ## Roadmap
 
-- Refresh the schedule, squads and points table for the current season
-- Rebuild the stats caches from raw data so every squad player is covered
-- Backtest the ratings against past matches and tune the weights
+- Rebuild the stats caches from the raw ball-by-ball data so every squad player is covered (about a quarter of the squad players have no cached stats today)
+- Backtest the ratings against past matches and tune the weights, or try a learned model
+- Refresh the squads, schedule and points table once the 2026 squads are announced
+- Add pitch, toss and weather as extra signals
 - Add tests for the frontend and for the head-to-head numbers
 
 ## Credits
