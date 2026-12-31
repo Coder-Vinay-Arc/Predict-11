@@ -18,7 +18,7 @@
 | Page | What you get |
 |---|---|
 | **Fantasy Team** | Choose two teams, a venue and 11 players per side. The backend returns the best 11, the captain and vice-captain, total credits and a rating for each player. |
-| **Head to Head** | Search any batter and bowler to see their record against each other: balls, dots, runs, 1s to 6s, dismissals, strike rate, average and boundary %. |
+| **Head to Head** | Search any batter and bowler who has played in the IPL, retired ones included, to see their record against each other: balls, dots, runs, 1s to 6s, dismissals, strike rate, average and boundary %. |
 | **Matches** | Live and upcoming fixtures. Falls back to the saved schedule when the live feed has nothing. |
 | **Squads** | All 10 squads with role filters, nationality and Dream11 credit values. |
 | **Points Table** | Current standings with the top four highlighted. |
@@ -102,6 +102,7 @@ Predict-11/
 | Endpoint | Description |
 |---|---|
 | `POST /api/predict` | Body: `team1`, `team2`, `venue`, `team1_playing11`, `team2_playing11` (11 entries each, like `"Rohit Sharma(Batter)"`). Returns the team, captain, vice-captain and credits. |
+| `GET /api/players` | Every player in the ball-by-ball data, for the head-to-head search |
 | `POST /analyze` | Body: `batter`, `bowler` (scorecard names such as `V Kohli`, `JJ Bumrah`). Returns the head-to-head record. |
 | `GET /api/live-matches` | Live fixtures, with the saved schedule as a fallback |
 | `GET /api/ipl_matches` | Saved schedule |

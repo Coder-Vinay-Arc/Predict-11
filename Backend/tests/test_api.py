@@ -35,6 +35,13 @@ def test_predict_rejects_a_non_json_body(client):
     assert client.post("/api/predict", data="nope").status_code == 400
 
 
+def test_players_include_those_outside_the_current_squads(client):
+    players = {p["fullName"]: p for p in client.get("/api/players").get_json()["players"]}
+    assert players["MS Dhoni"]["batted"]
+    assert players["SL Malinga"]["bowled"]
+    assert players["JJ Bumrah"]["name"] == "Jasprit Bumrah"
+
+
 def test_analyze_requires_both_names(client):
     assert client.post("/analyze", json={"batter": "V Kohli"}).status_code == 400
 

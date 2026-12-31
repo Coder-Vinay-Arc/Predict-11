@@ -1,36 +1,27 @@
 import { useState } from 'react'
-import Papa from 'papaparse'
-import { STATIC_URL } from '../config.js'
-import { getStatic, postJson } from '../api.js'
+import { getJson, getStatic, postJson } from '../api.js'
 import useAsync from '../hooks/useAsync.js'
-import { TEAMS } from '../data/teams.js'
+import { findTeam } from '../data/teams.js'
 import ErrorMessage from '../components/ErrorMessage.jsx'
 import H2HPlayerInput from '../components/H2HPlayerInput.jsx'
 import H2HPlayerCard from '../components/H2HPlayerCard.jsx'
 import H2HStats from '../components/H2HStats.jsx'
 
-async function loadData() {
-  const [images, ...files] = await Promise.all([
-    getStatic('player_images.json').catch(() => ({})),
-    ...TEAMS.map(async (team) => {
-      const res = await fetch(`${STATIC_URL}/Teams/${team.slug}_squad.csv`)
-      if (!res.ok) throw new Error(`Could not load the ${team.name} squad.`)
-      const { data } = Papa.parse(await res.text(), { header: true, skipEmptyLines: true })
-      return data.map((row) => ({
-        name: row.Name?.trim(),
-        fullName: (row['Full Name'] || row.Name || '').trim(),
-        role: row.Role,
-        team,
-      }))
-    }),
-  ])
+// Teams that no longer play have no flag or colour of their own
+const teamOf = (name) => findTeam(name) || { name, code: name.split(' ').map((w) => w[0]).join(''), color: '#94a3b8' }
 
-  const seen = new Set()
-  const players = files
-    .flat()
-    .filter((p) => p.name && p.fullName && !seen.has(p.fullName) && seen.add(p.fullName))
-    .sort((a, b) => a.name.localeCompare(b.name))
-  return { players, images }
+// Everyone who has played in the IPL, not only the current squads
+async function loadData() {
+  const [images, { players }] = await Promise.all([
+    getStatic('player_images.json').catch(() => ({})),
+    getJson('/api/players'),
+  ])
+  return {
+    images,
+    players: players
+      .map((p) => ({ ...p, team: teamOf(p.team), role: p.role || `Last played IPL ${p.lastSeason}` }))
+      .sort((a, b) => b.matches - a.matches),
+  }
 }
 
 // Finds the player for typed text when nothing was picked from the list
@@ -55,8 +46,8 @@ export default function HeadToHead() {
   async function handleSubmit(e) {
     e.preventDefault()
     if (!data) return
-    const b = batter || matchPlayer(data.players, batterText)
-    const w = bowler || matchPlayer(data.players, bowlerText)
+    const b = batter || matchPlayer(data.players.filter((p) => p.batted), batterText)
+    const w = bowler || matchPlayer(data.players.filter((p) => p.bowled), bowlerText)
     if (!b || !w) {
       setResult({ message: `Pick ${!b ? 'a batter' : 'a bowler'} from the suggestions.` })
       return
@@ -80,7 +71,8 @@ export default function HeadToHead() {
     }
   }
 
-  const players = data ? data.players : []
+  const batters = data ? data.players.filter((p) => p.batted) : []
+  const bowlers = data ? data.players.filter((p) => p.bowled) : []
 
   return (
     <section>
@@ -90,8 +82,8 @@ export default function HeadToHead() {
       <form onSubmit={handleSubmit} className="card mx-auto mb-6 grid max-w-xl gap-4">
         <H2HPlayerInput
           label="Batter"
-          placeholder="e.g. Virat Kohli"
-          players={players}
+          placeholder="e.g. MS Dhoni"
+          players={batters}
           value={batterText}
           onChange={(text) => {
             setBatterText(text)
@@ -105,7 +97,7 @@ export default function HeadToHead() {
         <H2HPlayerInput
           label="Bowler"
           placeholder="e.g. Jasprit Bumrah"
-          players={players}
+          players={bowlers}
           value={bowlerText}
           onChange={(text) => {
             setBowlerText(text)

@@ -17,6 +17,8 @@ export const TEAMS = [
 const ALIASES = {
   'Royal Challengers Bangalore': 'RCB',
   'Punjab Kings XI': 'PBKS',
+  'Kings XI Punjab': 'PBKS',
+  'Delhi Daredevils': 'DC',
   PK: 'PBKS',
 }
 

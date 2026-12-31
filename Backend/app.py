@@ -7,6 +7,7 @@ import json
 import os
 from functools import lru_cache
 from stats import load_deliveries as read_deliveries
+from players import all_players
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.path.join(BASE_DIR, 'Static', 'data')
@@ -143,6 +144,15 @@ def points_table():
 def load_deliveries():
     """Ball-by-ball data, read once and kept in memory"""
     return read_deliveries()
+
+@lru_cache(maxsize=1)
+def load_players():
+    return all_players()
+
+@app.route('/api/players')
+def players():
+    """Everyone who has batted or bowled in the IPL, for the head-to-head search"""
+    return jsonify({'players': load_players()})
 
 @app.route('/analyze', methods=['POST'])
 def analyze():

@@ -1,5 +1,21 @@
 import { useId, useState } from 'react'
 
+// Names in the data are often initials ("V Kohli"), so a full first name has to work too
+function search(players, query) {
+  if (!query) return []
+  const direct = players.filter((p) => p.name.toLowerCase().includes(query) || p.fullName.toLowerCase().includes(query))
+  const words = query.split(/\s+/)
+  if (words.length < 2) return direct
+
+  const surname = words[words.length - 1]
+  const sameSurname = players.filter(
+    (p) => !direct.includes(p) && p.fullName.toLowerCase().split(' ').pop().startsWith(surname),
+  )
+  const sameInitial = sameSurname.filter((p) => p.fullName[0].toLowerCase() === words[0][0])
+  // "Lasith Malinga" is stored as "SL Malinga", so fall back to the surname alone
+  return [...direct, ...(sameInitial.length || direct.length ? sameInitial : sameSurname)]
+}
+
 // Text input with a suggestion list. `value` is the typed text, `onPick` gets a player object.
 export default function H2HPlayerInput({ label, placeholder, players, value, onChange, onPick }) {
   const id = useId()
@@ -7,11 +23,7 @@ export default function H2HPlayerInput({ label, placeholder, players, value, onC
   const [active, setActive] = useState(0)
 
   const query = value.trim().toLowerCase()
-  const matches = query
-    ? players
-        .filter((p) => p.name.toLowerCase().includes(query) || p.fullName.toLowerCase().includes(query))
-        .slice(0, 8)
-    : []
+  const matches = search(players, query).slice(0, 8)
   const showList = open && matches.length > 0
 
   function pick(player) {
@@ -81,9 +93,11 @@ export default function H2HPlayerInput({ label, placeholder, players, value, onC
               }`}
             >
               <span className="truncate">
-                {p.name} <span className="text-muted">({p.fullName})</span>
+                {p.name} {p.name !== p.fullName && <span className="text-muted">({p.fullName})</span>}
               </span>
-              <span className="shrink-0 text-xs text-muted">{p.team.code}</span>
+              <span className="shrink-0 text-xs text-muted">
+                {p.team.code} · {p.lastSeason}
+              </span>
             </li>
           ))}
         </ul>
