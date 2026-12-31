@@ -19,7 +19,7 @@
 |---|---|
 | **Fantasy Team** | Choose two teams, a venue and 11 players per side. The backend returns the best 11, the captain and vice-captain, total credits and a rating for each player. |
 | **Head to Head** | Search any batter and bowler who has played in the IPL, retired ones included, to see their record against each other: balls, dots, runs, 1s to 6s, dismissals, strike rate, average and boundary %. |
-| **Matches** | Live and upcoming fixtures. Falls back to the saved schedule when the live feed has nothing. |
+| **Matches** | Live and upcoming fixtures from the live feed, and the latest finished matches with scores. |
 | **Squads** | All 10 squads with role filters, nationality and Dream11 credit values. |
 | **Points Table** | Current standings with the top four highlighted. |
 

@@ -15,6 +15,7 @@ function TeamSide({ side }) {
         <div className="h-16 w-16 rounded-full border-2 border-white/30 bg-secondary" />
       )}
       <span className="font-bold">{label}</span>
+      {side && side.score && <span className="text-sm">{side.score}</span>}
     </div>
   )
 }
@@ -63,13 +64,14 @@ export default function MatchCard({ match, live = false }) {
         <p className="text-muted">
           {live ? match.match_status || 'In progress' : formatStart(match.game_date_time)}
         </p>
+        {match.result && <p className="font-semibold">{match.result}</p>}
         <p className="text-sm text-muted">{match.venue || 'Venue information unavailable'}</p>
         <span
           className={`rounded-full px-3 py-1 text-xs font-bold ${
             live ? 'bg-red-600 text-white' : 'bg-highlight text-primary'
           }`}
         >
-          {live ? 'LIVE' : 'UPCOMING'}
+          {live ? 'LIVE' : match.result ? 'RESULT' : 'UPCOMING'}
         </span>
       </div>
     </article>

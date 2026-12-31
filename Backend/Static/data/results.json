@@ -1,0 +1,104 @@
+[
+  {
+    "game_id": 1535465,
+    "match_full_name": "Final, IPL 2026",
+    "game_date_time": "2026-05-31",
+    "venue": "Narendra Modi Stadium, Ahmedabad",
+    "teams": [
+      {
+        "team_name": "Gujarat Titans",
+        "score": "155/8 (20)"
+      },
+      {
+        "team_name": "Royal Challengers Bengaluru",
+        "score": "161/5 (18)"
+      }
+    ],
+    "result": "Royal Challengers Bengaluru won by 5 wickets"
+  },
+  {
+    "game_id": 1535464,
+    "match_full_name": "Qualifier 2, IPL 2026",
+    "game_date_time": "2026-05-29",
+    "venue": "Maharaja Yadavindra Singh International Cricket Stadium, New Chandigarh",
+    "teams": [
+      {
+        "team_name": "Rajasthan Royals",
+        "score": "214/6 (20)"
+      },
+      {
+        "team_name": "Gujarat Titans",
+        "score": "219/3 (18.4)"
+      }
+    ],
+    "result": "Gujarat Titans won by 7 wickets"
+  },
+  {
+    "game_id": 1535463,
+    "match_full_name": "Eliminator, IPL 2026",
+    "game_date_time": "2026-05-27",
+    "venue": "Maharaja Yadavindra Singh International Cricket Stadium, New Chandigarh",
+    "teams": [
+      {
+        "team_name": "Rajasthan Royals",
+        "score": "243/8 (20)"
+      },
+      {
+        "team_name": "Sunrisers Hyderabad",
+        "score": "196/10 (19.2)"
+      }
+    ],
+    "result": "Rajasthan Royals won by 47 runs"
+  },
+  {
+    "game_id": 1535462,
+    "match_full_name": "Qualifier 1, IPL 2026",
+    "game_date_time": "2026-05-26",
+    "venue": "Himachal Pradesh Cricket Association Stadium, Dharamsala",
+    "teams": [
+      {
+        "team_name": "Royal Challengers Bengaluru",
+        "score": "254/5 (20)"
+      },
+      {
+        "team_name": "Gujarat Titans",
+        "score": "162/10 (19.3)"
+      }
+    ],
+    "result": "Royal Challengers Bengaluru won by 92 runs"
+  },
+  {
+    "game_id": 1529313,
+    "match_full_name": "Match 70, IPL 2026",
+    "game_date_time": "2026-05-24",
+    "venue": "Eden Gardens, Kolkata",
+    "teams": [
+      {
+        "team_name": "Delhi Capitals",
+        "score": "203/5 (20)"
+      },
+      {
+        "team_name": "Kolkata Knight Riders",
+        "score": "163/10 (18.4)"
+      }
+    ],
+    "result": "Delhi Capitals won by 40 runs"
+  },
+  {
+    "game_id": 1529312,
+    "match_full_name": "Match 69, IPL 2026",
+    "game_date_time": "2026-05-24",
+    "venue": "Wankhede Stadium, Mumbai",
+    "teams": [
+      {
+        "team_name": "Rajasthan Royals",
+        "score": "205/8 (20)"
+      },
+      {
+        "team_name": "Mumbai Indians",
+        "score": "175/9 (20)"
+      }
+    ],
+    "result": "Rajasthan Royals won by 30 runs"
+  }
+]

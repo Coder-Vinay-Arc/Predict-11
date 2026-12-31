@@ -1,4 +1,4 @@
-"""Add the IPL matches that deliveries.csv does not have yet, from Cricsheet.
+"""Add the IPL matches that deliveries.csv does not have yet, from Cricsheet, and save the latest results.
 
 Download https://cricsheet.org/downloads/ipl_json.zip and run:
 
@@ -19,6 +19,8 @@ from stats import DATA_DIR
 
 DELIVERIES_PATH = os.path.join(DATA_DIR, 'deliveries.csv')
 MATCHES_PATH = os.path.join(DATA_DIR, 'matches.csv')
+RESULTS_PATH = os.path.join(DATA_DIR, 'results.json')
+RECENT_RESULTS = 6
 COLUMNS = ['match_id', 'inning', 'batting_team', 'bowling_team', 'over', 'ball', 'batter', 'bowler', 'non_striker',
            'batsman_runs', 'extra_runs', 'total_runs', 'extras_type', 'is_wicket', 'player_dismissed',
            'dismissal_kind', 'fielder']
@@ -43,11 +45,59 @@ def match_rows(match_id, match):
                        ', '.join(f['name'] for f in wicket.get('fielders', []) if 'name' in f) or None]
 
 
+def innings_score(innings):
+    """'178/6 (20)' for one innings"""
+    balls = [ball for over in innings.get('overs', []) for ball in over['deliveries']]
+    runs = sum(ball['runs']['total'] for ball in balls)
+    wickets = sum(1 for ball in balls for w in ball.get('wickets', []) if w['kind'] != 'retired hurt')
+    legal = sum(1 for ball in balls if not {'wides', 'noballs'} & set(ball.get('extras', {})))
+    overs = f'{legal // 6}.{legal % 6}' if legal % 6 else f'{legal // 6}'
+    return f'{runs}/{wickets} ({overs})'
+
+
+def result_text(outcome):
+    if 'winner' in outcome:
+        (unit, margin), = outcome.get('by', {'runs': None}).items()
+        if margin is None:
+            return f"{outcome['winner']} won"
+        unit = unit if margin != 1 else unit[:-1]
+        return f"{outcome['winner']} won by {margin} {unit}"
+    if 'eliminator' in outcome:
+        return f"Tied, {outcome['eliminator']} won the super over"
+    return 'No result' if outcome.get('result') == 'no result' else 'Match tied'
+
+
+def match_result(match_id, match):
+    """One finished match, in the shape the Matches page reads"""
+    info = match['info']
+    event = info.get('event', {})
+    name = event.get('stage') or f"Match {event.get('match_number', '')}".strip()
+    scores = {}
+    for innings in match.get('innings', [])[:2]:
+        scores[innings['team']] = innings_score(innings)
+    return {
+        'game_id': match_id,
+        'match_full_name': f"{name}, IPL {info['dates'][0][:4]}",
+        'game_date_time': info['dates'][0],
+        'venue': info['venue'],
+        'teams': [{'team_name': team, 'score': scores.get(team)} for team in info['teams']],
+        'result': result_text(info.get('outcome', {})),
+    }
+
+
+def save_results(archive, names):
+    matches = [(int(n[:-5]), json.loads(archive.read(n))) for n in names]
+    matches.sort(key=lambda m: (m[1]['info']['dates'][0], m[0]), reverse=True)
+    with open(RESULTS_PATH, 'w', encoding='utf-8', newline='\n') as f:
+        json.dump([match_result(*m) for m in matches[:RECENT_RESULTS]], f, indent=2)
+
+
 def main(zip_path):
     have = set(pd.read_csv(DELIVERIES_PATH, usecols=['match_id'])['match_id'])
     rows, matches = [], []
     with zipfile.ZipFile(zip_path) as archive:
         names = sorted((n for n in archive.namelist() if n.endswith('.json')), key=lambda n: int(n[:-5]))
+        save_results(archive, names[-30:])     # ids grow with time, so the latest are among these
         for name in names:
             match_id = int(name[:-5])
             if match_id in have:
