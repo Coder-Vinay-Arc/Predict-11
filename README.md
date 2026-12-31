@@ -21,7 +21,7 @@
 | **Head to Head** | Search any batter and bowler who has played in the IPL, retired ones included, to see their record against each other: balls, dots, runs, 1s to 6s, dismissals, strike rate, average and boundary %. |
 | **Matches** | Live and upcoming fixtures from the live feed, and the latest finished matches with scores. |
 | **Squads** | All 10 squads with role filters, nationality and Dream11 credit values. |
-| **Points Table** | Current standings with the top four highlighted. |
+| **Points Table** | Final league standings of the latest season, with the top four highlighted. |
 
 <p>
   <img src="docs/screenshots/fantasy.jpg" alt="Fantasy team prediction" width="49%" />
@@ -170,7 +170,7 @@ Both halves are separate Vercel projects imported from this repository:
 
 ## Data and limitations
 
-- The ball-by-ball file covers IPL 2008 to 2026 (about 296,000 deliveries). The squads are for **IPL 2027** (retentions and the December 2026 auction); the schedule and points table are still from the **2025 season**. Players who are new to the data have a placeholder credit value of 6.5, because Dream11 credits are not known yet.
+- The ball-by-ball file covers IPL 2008 to 2026 (about 296,000 deliveries). The squads are for **IPL 2027** (retentions and the December 2026 auction); the latest results and points table are from **IPL 2026**. Players who are new to the data have a placeholder credit value of 6.5, because Dream11 credits are not known yet.
 - 204 of the 252 squad players appear in the ball-by-ball data. The rest are rated on their credit value.
 - Match dates and venues come from [Cricsheet](https://cricsheet.org)'s IPL files.
 - On the latest 100 matches the rating (without credits) scored 776 Dream11 points a match on average, against 779 for simply picking the best recent fantasy average, 741 for the earlier hand-picked weights and 672 for a random valid team. The best possible eleven averaged 1231. The credit prior has not been backtested, because credit values of past seasons are not known.

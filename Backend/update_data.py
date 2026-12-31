@@ -1,4 +1,4 @@
-"""Add the IPL matches that deliveries.csv does not have yet, from Cricsheet, and save the latest results.
+"""Add the IPL matches that deliveries.csv does not have yet, from Cricsheet, and save the latest results and table.
 
 Download https://cricsheet.org/downloads/ipl_json.zip and run:
 
@@ -21,6 +21,7 @@ DELIVERIES_PATH = os.path.join(DATA_DIR, 'deliveries.csv')
 MATCHES_PATH = os.path.join(DATA_DIR, 'matches.csv')
 RESULTS_PATH = os.path.join(DATA_DIR, 'results.json')
 RECENT_RESULTS = 6
+POINTS_PATH = os.path.join(DATA_DIR, 'points_table.json')
 COLUMNS = ['match_id', 'inning', 'batting_team', 'bowling_team', 'over', 'ball', 'batter', 'bowler', 'non_striker',
            'batsman_runs', 'extra_runs', 'total_runs', 'extras_type', 'is_wicket', 'player_dismissed',
            'dismissal_kind', 'fielder']
@@ -92,12 +93,78 @@ def save_results(archive, names):
         json.dump([match_result(*m) for m in matches[:RECENT_RESULTS]], f, indent=2)
 
 
+def points_table(matches):
+    """League standings from one season's matches (playoffs are ignored).
+
+    Net run rate: runs per over scored minus conceded. A side bowled out is charged all its overs,
+    a rain-affected match uses the revised target, and matches without a result are left out.
+    """
+    table = {}
+    for match in matches:
+        info, outcome = match['info'], match['info']['outcome']
+        if 'stage' in info.get('event', {}):
+            continue
+        rows = [table.setdefault(team, dict(played=0, won=0, lost=0, tied=0, no_result=0, points=0,
+                                            scored=0, faced=0, conceded=0, bowled=0))
+                for team in info['teams']]
+        for row in rows:
+            row['played'] += 1
+        winner = outcome.get('winner') or outcome.get('eliminator')
+        if not winner:                                  # abandoned: a point each
+            for row in rows:
+                row['no_result'] += 1
+                row['points'] += 1
+            continue
+        for team, row in zip(info['teams'], rows):
+            row['won' if team == winner else 'lost'] += 1
+            row['points'] += 2 if team == winner else 0
+
+        first, second = match['innings'][:2]
+        target = second.get('target', {})
+        quota = info.get('overs', 20) * 6
+        for innings, other in ((first, second), (second, first)):
+            balls = [ball for over in innings['overs'] for ball in over['deliveries']]
+            runs = sum(ball['runs']['total'] for ball in balls)
+            legal = sum(1 for ball in balls if not {'wides', 'noballs'} & set(ball.get('extras', {})))
+            wickets = sum(1 for ball in balls for w in ball.get('wickets', []) if w['kind'] != 'retired hurt')
+            overs = int(float(target.get('overs', quota / 6))) * 6      # overs the chase was allowed
+            if outcome.get('method') and innings is first:
+                runs, legal = target['runs'] - 1, overs
+            elif wickets >= 10:
+                legal = overs if innings is second else quota
+            batting = table[innings['team']]
+            bowling = table[other['team']]
+            batting['scored'] += runs
+            batting['faced'] += legal
+            bowling['conceded'] += runs
+            bowling['bowled'] += legal
+
+    for row in table.values():
+        row['nrr'] = (row['scored'] / row['faced'] - row['conceded'] / row['bowled']) * 6 if row['faced'] else 0
+    order = sorted(table, key=lambda t: (-table[t]['points'], -table[t]['nrr']))
+    return [{'team_name': team, 'position': str(position),
+             **{key: table[team][key] for key in ('played', 'won', 'lost', 'tied', 'no_result')},
+             'points': str(table[team]['points']), 'nrr': f"{table[team]['nrr']:.3f}"}
+            for position, team in enumerate(order, start=1)]
+
+
+def save_points_table(archive, names):
+    matches = [json.loads(archive.read(n)) for n in names]
+    season = max(m['info']['dates'][0] for m in matches)[:4]
+    rows = points_table([m for m in matches if m['info']['dates'][0].startswith(season)])
+    if rows:
+        # The nesting is the one the live points-table feed uses
+        with open(POINTS_PATH, 'w', encoding='utf-8', newline='\n') as f:
+            json.dump({'season': season, 'table': [{'table': [{'group': rows}]}]}, f, indent=2)
+
+
 def main(zip_path):
     have = set(pd.read_csv(DELIVERIES_PATH, usecols=['match_id'])['match_id'])
     rows, matches = [], []
     with zipfile.ZipFile(zip_path) as archive:
         names = sorted((n for n in archive.namelist() if n.endswith('.json')), key=lambda n: int(n[:-5]))
         save_results(archive, names[-30:])     # ids grow with time, so the latest are among these
+        save_points_table(archive, names[-150:])
         for name in names:
             match_id = int(name[:-5])
             if match_id in have:

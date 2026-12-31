@@ -2,6 +2,7 @@ import pytest
 
 from app import app
 from team import DEFAULT_MATCH
+from update_data import points_table
 
 
 @pytest.fixture
@@ -65,6 +66,17 @@ def test_points_table_falls_back_to_saved_file(client, monkeypatch):
     points = client.get("/points_table").get_json()["points"]
     assert len(points) == 10
     assert all("team_name" in team for team in points)
+
+
+def test_points_table_counts_wins_abandoned_matches_and_run_rate():
+    def innings(team, runs):
+        return {"team": team, "overs": [{"deliveries": [{"runs": {"total": runs}}] * 6}]}
+
+    won = {"info": {"teams": ["A", "B"], "outcome": {"winner": "A"}}, "innings": [innings("A", 2), innings("B", 1)]}
+    washed_out = {"info": {"teams": ["A", "B"], "outcome": {"result": "no result"}}}
+    first, second = points_table([won, washed_out])
+    assert (first["team_name"], first["played"], first["points"], first["nrr"]) == ("A", 2, "3", "6.000")
+    assert (second["team_name"], second["points"], second["no_result"]) == ("B", "1", 1)
 
 
 def test_deliveries_csv_is_not_served(client):

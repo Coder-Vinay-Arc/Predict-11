@@ -28,6 +28,7 @@ export default function PointsTable() {
   return (
     <section className="space-y-6">
       <h1 className="text-center text-3xl font-bold text-highlight">Points Table</h1>
+      {data.season && <p className="text-center text-sm text-muted">IPL {data.season}, final league standings</p>}
 
       {rows.length === 0 ? (
         <div className="card text-center text-muted">No points table available.</div>
