@@ -15,7 +15,7 @@ export default function Home() {
           Create Your Team
         </Link>
         <p className="mt-6 text-xs font-semibold uppercase tracking-[0.25em] text-white/70">
-          10 teams · 270K+ balls analysed · 18 seasons
+          10 teams · 295K+ balls analysed · 19 seasons
         </p>
       </section>
 

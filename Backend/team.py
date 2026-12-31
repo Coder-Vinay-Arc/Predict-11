@@ -2,12 +2,10 @@ import json
 import pandas as pd
 import numpy as np
 import os
-from io import StringIO
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.path.join(BASE_DIR, 'Static', 'data')
 from collections import defaultdict
 import argparse
-import difflib
 import itertools
 import math
 import re
@@ -43,14 +41,6 @@ def role_category(role):
     return 'BAT'
 
 
-def read_table(text):
-    """The caches keep tables as printed text; turn one back into a DataFrame (None if it can't be read)"""
-    try:
-        return pd.read_csv(StringIO(text), sep=r'\s{2,}', engine='python')
-    except (ValueError, TypeError, pd.errors.ParserError):
-        return None
-
-
 @lru_cache(maxsize=None)
 def combination_indexes(n, k):
     """Every way to pick k of n players, one row each (built once, then reused)"""
@@ -71,39 +61,27 @@ def sum_per_combination(values, combos):
 class Dream11Predictor:
     # Data read from disk never changes while the server runs, so it is loaded once and shared
     _static_cache = {}
-    _STATIC_FIELDS = ('batter_data', 'bowler_data', 'teams_data', 'batter_keys',
-                      'bowler_keys', 'squad_index', 'scorecard_names')
+    _STATIC_FIELDS = ('batter_data', 'bowler_data', 'teams_data', 'squad_index')
 
-    def __init__(self, batter_data_path, bowler_data_path, teams_folder_path):
-        cache_key = (batter_data_path, bowler_data_path, teams_folder_path)
+    def __init__(self, stats_path, teams_folder_path):
+        cache_key = (stats_path, teams_folder_path)
         if cache_key not in Dream11Predictor._static_cache:
-            self.load_static_data(batter_data_path, bowler_data_path, teams_folder_path)
+            self.load_static_data(stats_path, teams_folder_path)
             Dream11Predictor._static_cache[cache_key] = {f: getattr(self, f) for f in self._STATIC_FIELDS}
         else:
             for field, value in Dream11Predictor._static_cache[cache_key].items():
                 setattr(self, field, value)
-        self.scorecard_cache = {}
 
         self.reset()
 
-    def load_static_data(self, batter_data_path, bowler_data_path, teams_folder_path):
-        with open(batter_data_path, 'r') as f:
-            self.batter_data = json.load(f)
-
-        with open(bowler_data_path, 'r') as f:
-            self.bowler_data = json.load(f)
+    def load_static_data(self, stats_path, teams_folder_path):
+        with open(stats_path, 'r', encoding='utf-8') as f:
+            stats = json.load(f)
+        self.batter_data, self.bowler_data = stats['batters'], stats['bowlers']
 
         self.teams_data = {}
         self.load_teams_data(teams_folder_path)
-
-        # Lookups so differently spelled names still find the same player
-        self.batter_keys = {normalize_name(k): k for k in self.batter_data}
-        self.bowler_keys = {normalize_name(k): k for k in self.bowler_data}
         self.squad_index = self.build_squad_index()
-        self.scorecard_names = set()
-        for data in (self.batter_data, self.bowler_data):
-            for stats in data.values():
-                self.scorecard_names.update(stats.get('head_to_head') or {})
 
     def reset(self):
         self.player_scores = {}
@@ -148,41 +126,15 @@ class Dream11Predictor:
         return index
 
     def find_squad_info(self, player_name):
-        key = normalize_name(player_name)
-        if key in self.squad_index:
-            return self.squad_index[key]
-        close = difflib.get_close_matches(key, list(self.squad_index), n=1, cutoff=0.88)
-        return self.squad_index[close[0]] if close else None
+        return self.squad_index.get(normalize_name(player_name))
 
-    def cache_key(self, player_name, keys):
-        """The name a player is stored under in the batter / bowler cache (None if there is no data)"""
-        key = normalize_name(player_name)
-        if key in keys:
-            return keys[key]
-        close = difflib.get_close_matches(key, list(keys), n=1, cutoff=0.9)
-        return keys[close[0]] if close else None
+    def player_id(self, player_name):
+        """The scorecard name the stats are stored under, e.g. 'Surya Kumar Yadav' -> 'SA Yadav'.
 
-    def scorecard_name(self, player_name):
-        """The name used for a player in head-to-head records, e.g. 'Suryakumar Yadav' -> 'SA Yadav'"""
-        if player_name in self.scorecard_cache:
-            return self.scorecard_cache[player_name]
-
-        name = player_name
+        Only exact names are used: a near match can be a different player (Rohit and Mohit Sharma).
+        """
         info = self.find_squad_info(player_name)
-        if info and info['scorecard']:
-            name = info['scorecard']
-        else:
-            # Not in the squad CSV: look for a scorecard name with the same first initial and surname
-            parts = str(player_name).replace('.', ' ').split()
-            if len(parts) >= 2:
-                initial, surname = parts[0][0].upper(), normalize_name(parts[-1])
-                matches = [k for k in self.scorecard_names
-                           if k[:1].upper() == initial and normalize_name(k.split()[-1]) == surname]
-                if len(matches) == 1:
-                    name = matches[0]
-
-        self.scorecard_cache[player_name] = name
-        return name
+        return info['scorecard'] if info and info['scorecard'] else player_name
 
     def set_player_roles(self, players_with_roles):
         """Set roles, credits and foreign status. Entries look like "Player Name(Role)"."""
@@ -203,113 +155,69 @@ class Dream11Predictor:
         if pd.notna(value) and np.isfinite(value):
             self.parts[player][part] = float(value)
 
-    @staticmethod
-    def head_to_head_record(records, name):
-        record = records.get(name)
-        if isinstance(record, list) and record:
-            record = record[0]
-        if not isinstance(record, dict) or 'Message' in record:
-            return None
-        return record
-
     def analyze_head_to_head(self, batting_side, bowling_side):
         """Batters of one side against the bowlers of the other, and those bowlers against the batters"""
         for batter in batting_side:
-            key = self.cache_key(batter, self.batter_keys)
-            if not key:
-                continue
-            records = self.batter_data[key].get('head_to_head') or {}
+            records = self.batter_data.get(self.player_id(batter), {}).get('h2h', {})
             for bowler in bowling_side:
-                record = self.head_to_head_record(records, self.scorecard_name(bowler))
-                if record is None:
+                record = records.get(self.player_id(bowler))
+                if record is None or record['balls'] < MIN_H2H_BALLS:
                     continue
-                try:
-                    if float(record.get('Balls Faced', 0)) < MIN_H2H_BALLS:
-                        continue
-                    strike_rate = float(record.get('Strike Rate', 0))
-                    avg = float(record.get('Average', 0))
-                    boundary_pct = float(record.get('Boundary %', 0))
-                    dismissals = float(record.get('Dismissals', 0))
-                except (TypeError, ValueError):
-                    continue
+                strike_rate = record['runs'] / record['balls'] * 100
+                average = record['runs'] / record['dismissals'] if record['dismissals'] else record['runs']
+                boundary_pct = (record['fours'] + record['sixes']) / record['balls'] * 100
                 # Higher score for better performance against this bowler
                 self.pairs[(batter, 'bat')].append(
-                    (strike_rate / 100) * 2 + (avg / 10) + (boundary_pct / 10) - (dismissals * 2))
+                    (strike_rate / 100) * 2 + (average / 10) + (boundary_pct / 10) - (record['dismissals'] * 2))
 
         for bowler in bowling_side:
-            key = self.cache_key(bowler, self.bowler_keys)
-            if not key:
-                continue
-            records = self.bowler_data[key].get('head_to_head') or {}
+            records = self.bowler_data.get(self.player_id(bowler), {}).get('h2h', {})
             for batter in batting_side:
-                record = self.head_to_head_record(records, self.scorecard_name(batter))
-                if record is None:
+                record = records.get(self.player_id(batter))
+                if record is None or record['balls'] < MIN_H2H_BALLS:
                     continue
-                try:
-                    if float(record.get('Balls', 0)) < MIN_H2H_BALLS:
-                        continue
-                    dismissals = float(record.get('Dismissals', 0))
-                    economy = float(record.get('Econ', 15))  # Default high economy if not available
-                except (TypeError, ValueError):
-                    continue
+                economy = record['runs'] / record['balls'] * 6
                 # Higher score for more wickets and lower economy
-                self.pairs[(bowler, 'bowl')].append(dismissals * 5 + (10 - min(economy, 10)))
+                self.pairs[(bowler, 'bowl')].append(record['wickets'] * 5 + (10 - min(economy, 10)))
 
     @staticmethod
-    def venue_row(stats, kind, venue):
-        venue_data = stats.get('venue')
-        if not isinstance(venue_data, dict):
-            return None
-        table = read_table(venue_data.get(kind))
-        if table is None or 'venue' not in table.columns:
-            return None
-        rows = table[table['venue'].str.contains(venue, case=False, na=False, regex=False)]
-        return None if rows.empty else rows.iloc[0]
+    def venue_totals(stats, venue):
+        """A player's numbers at the grounds whose name contains the venue (None if never played there)"""
+        wanted = str(venue).split(',')[0].strip().lower()
+        rows = [row for name, row in stats.get('venue', {}).items() if wanted and wanted in name.lower()]
+        return {key: sum(row[key] for row in rows) for key in rows[0]} if rows else None
 
     def analyze_venue_performance(self, venue, players):
         """Analyze players' performance at the given venue (a part of the venue name is enough)"""
         for player in players:
-            key = self.cache_key(player, self.batter_keys)
-            if key:
-                row = self.venue_row(self.batter_data[key], 'Batting', venue)
-                try:
-                    if row is not None and float(row['Innings']) >= MIN_VENUE_INNINGS:
-                        self.set_part(player, 'venue_bat', float(row['Strike Rate']) / 100 + float(row['Average']) / 20)
-                except (KeyError, TypeError, ValueError):
-                    pass
+            player_id = self.player_id(player)
+            row = self.venue_totals(self.batter_data.get(player_id, {}), venue)
+            if row and row['innings'] >= MIN_VENUE_INNINGS and row['balls']:
+                strike_rate = row['runs'] / row['balls'] * 100
+                average = row['runs'] / row['outs'] if row['outs'] else row['runs']
+                self.set_part(player, 'venue_bat', strike_rate / 100 + average / 20)
 
-            key = self.cache_key(player, self.bowler_keys)
-            if key:
-                row = self.venue_row(self.bowler_data[key], 'Bowling', venue)
-                try:
-                    if row is not None and float(row['Innings']) >= MIN_VENUE_INNINGS:
-                        wickets_per_innings = float(row['Wickets']) / float(row['Innings'])
-                        self.set_part(player, 'venue_bowl', wickets_per_innings * 5 + (10 - min(float(row['Economy']), 10)))
-                except (KeyError, TypeError, ValueError):
-                    pass
-
-    @staticmethod
-    def form_table(stats, name):
-        for entry in stats.get('recent_form') or []:
-            if len(entry) >= 2 and entry[0] == name:
-                return read_table(entry[1])
-        return None
+            row = self.venue_totals(self.bowler_data.get(player_id, {}), venue)
+            if row and row['innings'] >= MIN_VENUE_INNINGS and row['balls']:
+                wickets_per_innings = row['wickets'] / row['innings']
+                self.set_part(player, 'venue_bowl',
+                              wickets_per_innings * 5 + (10 - min(row['runs'] / row['balls'] * 6, 10)))
 
     def analyze_recent_form(self, players):
         """Analyze players' recent form based on last 5 matches"""
         for player in players:
-            key = self.cache_key(player, self.batter_keys)
-            if key:
-                table = self.form_table(self.batter_data[key], 'Batting Match-wise')
-                if table is not None and {'Runs', 'Strike Rate'} <= set(table.columns):
-                    self.set_part(player, 'form_bat', table['Runs'].mean() / 10 + table['Strike Rate'].mean() / 100)
+            player_id = self.player_id(player)
+            games = self.batter_data.get(player_id, {}).get('form')
+            if games:
+                runs = np.mean([g['runs'] for g in games])
+                strike_rate = np.mean([g['runs'] / g['balls'] * 100 for g in games])
+                self.set_part(player, 'form_bat', runs / 10 + strike_rate / 100)
 
-            key = self.cache_key(player, self.bowler_keys)
-            if key:
-                table = self.form_table(self.bowler_data[key], 'Bowling Match-wise')
-                if table is not None and {'Wickets', 'Economy'} <= set(table.columns):
-                    self.set_part(player, 'form_bowl',
-                                  table['Wickets'].mean() * 5 + (10 - min(table['Economy'].mean(), 10)))
+            games = self.bowler_data.get(player_id, {}).get('form')
+            if games:
+                wickets = np.mean([g['wickets'] for g in games])
+                economy = np.mean([g['runs'] / g['balls'] * 6 for g in games])
+                self.set_part(player, 'form_bowl', wickets * 5 + (10 - min(economy, 10)))
 
     @staticmethod
     def z_scores(values):
@@ -451,16 +359,7 @@ class Dream11Predictor:
             elif "Batter" in role or "Batsman" in role:
                 bat.append((player, score, "BAT", credits, is_foreign))
             else:
-                # Fallback to the original logic if role is unknown
-                if player in self.batter_data and player not in self.bowler_data:
-                    if player in ['MS Dhoni', 'Rishabh Pant', 'KL Rahul', 'Sanju Samson', 'Ishan Kishan', 'Nicholas Pooran', 'Josh Inglis', 'Prabhsimran Singh']:
-                        wk.append((player, score, "WK", credits, is_foreign))
-                    else:
-                        bat.append((player, score, "BAT", credits, is_foreign))
-                elif player in self.bowler_data and player not in self.batter_data:
-                    bowl.append((player, score, "BOWL", credits, is_foreign))
-                else:
-                    ar.append((player, score, "ALL", credits, is_foreign))
+                bat.append((player, score, "BAT", credits, is_foreign))
         
         # Display by category
         print("WICKET-KEEPERS:")
@@ -518,8 +417,7 @@ def predict_team(team1, team2, venue, team1_playing11, team2_playing11, verbose=
     Playing XI entries look like "Player Name(Role)", e.g. "Rohit Sharma(Batter)".
     """
     predictor = Dream11Predictor(
-        os.path.join(DATA_DIR, 'batter_data_cache.json'),
-        os.path.join(DATA_DIR, 'bowler_data_cache.json'),
+        os.path.join(DATA_DIR, 'stats_cache.json'),
         os.path.join(BASE_DIR, 'Teams'),
     )
     team, captain, vice_captain, team1, team2, venue, total_credits, foreign_count = predictor.predict_dream11(
@@ -556,28 +454,28 @@ DEFAULT_MATCH = {
     "team2": "Gujarat Titans",
     "venue": "Wankhede Stadium, Mumbai",
     "team1_playing11": [
-        "Ryan Rickelton(WK-Batter)",
+        "Quinton de Kock(WK-Batter)",
         "Rohit Sharma(Batter)",
         "Will Jacks(All-Rounder)",
-        "Suryakumar Yadav(Batter)",
-        "Tilak Varma(Batter)",
-        "Hardik Pandya(All-Rounder)",
+        "Surya Kumar Yadav(Batter)",
+        "N. Tilak Varma(Batter)",
         "Naman Dhir(All-Rounder)",
-        "Corbin Bosch(All-Rounder)",
-        "Deepak Chahar(Bowler)",
-        "Trent Boult(Bowler)",
+        "Shardul Thakur(All-Rounder)",
+        "Mitchell Santner(All-Rounder)",
+        "Arshdeep Singh(Bowler)",
         "Jasprit Bumrah(Bowler)",
+        "Matheesha Pathirana(Bowler)",
     ],
     "team2_playing11": [
-        "Sai Sudharsan(All-Rounder)",
+        "Sai Sudharsan(Batter)",
         "Shubman Gill(Batter)",
         "Jos Buttler(WK-Batter)",
-        "Rahul Tewatia(Bowler)",
-        "Shahrukh Khan(All-Rounder)",
+        "Washington Sundar(All-Rounder)",
+        "Rahul Tewatia(All-Rounder)",
+        "Jason Holder(All-Rounder)",
         "Rashid Khan(Bowler)",
-        "Sai Kishore(All-Rounder)",
-        "Arshad Khan(All-Rounder)",
-        "Gerald Coetzee(Bowler)",
+        "Sai Kishore(Bowler)",
+        "Kagiso Rabada(Bowler)",
         "Mohammed Siraj(Bowler)",
         "Prasidh Krishna(Bowler)",
     ],

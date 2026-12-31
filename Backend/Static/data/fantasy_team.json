@@ -1,87 +1,87 @@
 {
   "players": [
     {
-      "name": "Prasidh Krishna",
-      "team": "GT",
-      "role": "Bowler",
-      "credit": 9.0,
-      "score": 71.96
-    },
-    {
-      "name": "Suryakumar Yadav",
-      "team": "MI",
-      "role": "Batsman",
-      "credit": 9.0,
-      "score": 68.47
-    },
-    {
-      "name": "Jasprit Bumrah",
-      "team": "MI",
-      "role": "Bowler",
-      "credit": 9.0,
-      "score": 66.97
-    },
-    {
-      "name": "Sai Sudharsan",
-      "team": "GT",
-      "role": "All-Rounder",
-      "credit": 9.0,
-      "score": 59.76
-    },
-    {
       "name": "Jos Buttler",
       "team": "GT",
       "role": "Wicketkeeper",
       "credit": 9.0,
-      "score": 58.34
+      "score": 65.98
     },
     {
-      "name": "Rashid Khan",
+      "name": "Sai Sudharsan",
       "team": "GT",
-      "role": "Bowler",
-      "credit": 8.0,
-      "score": 55.71
+      "role": "Batsman",
+      "credit": 9.0,
+      "score": 65.83
+    },
+    {
+      "name": "Surya Kumar Yadav",
+      "team": "MI",
+      "role": "Batsman",
+      "credit": 9.0,
+      "score": 65.07
     },
     {
       "name": "Shubman Gill",
       "team": "GT",
       "role": "Batsman",
       "credit": 9.0,
-      "score": 53.91
+      "score": 61.01
     },
     {
-      "name": "Hardik Pandya",
+      "name": "Jasprit Bumrah",
       "team": "MI",
-      "role": "All-Rounder",
+      "role": "Bowler",
       "credit": 9.0,
-      "score": 53.68
+      "score": 58.64
     },
     {
-      "name": "Rohit Sharma",
+      "name": "Rashid Khan",
+      "team": "GT",
+      "role": "Bowler",
+      "credit": 8.0,
+      "score": 57.95
+    },
+    {
+      "name": "N. Tilak Varma",
       "team": "MI",
       "role": "Batsman",
       "credit": 8.5,
-      "score": 51.75
+      "score": 56.95
     },
     {
-      "name": "Tilak Varma",
-      "team": "MI",
-      "role": "Batsman",
-      "credit": 8.5,
-      "score": 50.47
+      "name": "Prasidh Krishna",
+      "team": "GT",
+      "role": "Bowler",
+      "credit": 9.0,
+      "score": 54.32
     },
     {
-      "name": "Trent Boult",
+      "name": "Kagiso Rabada",
+      "team": "GT",
+      "role": "Bowler",
+      "credit": 7.5,
+      "score": 52.89
+    },
+    {
+      "name": "Matheesha Pathirana",
       "team": "MI",
       "role": "Bowler",
       "credit": 8.0,
-      "score": 50.15
+      "score": 52.88
+    },
+    {
+      "name": "Will Jacks",
+      "team": "MI",
+      "role": "All-Rounder",
+      "credit": 7.0,
+      "score": 47.26
     }
   ],
-  "total_credits": 96.0,
-  "foreign_count": 3,
+  "total_credits": 93.0,
+  "foreign_count": 5,
   "match": "Mumbai Indians vs Gujarat Titans",
   "venue": "Wankhede Stadium, Mumbai",
-  "captain": "Prasidh Krishna",
-  "vice_captain": "Suryakumar Yadav"
+  "captain": "Jos Buttler",
+  "vice_captain": "Sai Sudharsan"
 }

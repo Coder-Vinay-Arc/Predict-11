@@ -34,10 +34,10 @@
 
 ## Highlights
 
-- **Data-driven ratings.** Built on about 271,000 IPL deliveries (2008 to 2025), not guesses.
+- **Data-driven ratings.** Player stats are built from about 296,000 IPL deliveries (2008 to 2026), not guesses.
 - **Rule-aware team builder.** The result always obeys the Dream11 limits: 100 credits, at most 7 players from one team and the role limits.
 - **Works with sparse data.** Players with little history fall back on their credit value instead of getting a zero rating.
-- **Name matching.** Squad files, stats caches and scorecards spell names differently (`SA Yadav` and `Suryakumar Yadav`); they are matched to the same player.
+- **Exact player IDs.** Each squad file maps a player to their scorecard name (`Surya Kumar Yadav` is `SA Yadav`), so two similar names are never mixed up.
 - **Resilient.** The points table and fixtures fall back to saved data when the live feed is down.
 - **Fast.** Static data is loaded once per server process, and every request gets its own fresh predictor state.
 - **Tested.** pytest tests cover the Dream11 rules, input validation and the fallbacks.
@@ -48,9 +48,9 @@ For every player in the two playing XIs the backend collects three signals from 
 
 1. **Head-to-head**: how each batter has fared against the opposition's bowlers (strike rate, average, boundary %, dismissals), and how each bowler has fared against their batters (wickets, economy). Records with fewer than 6 balls are ignored.
 2. **Venue**: runs and strike rate per innings at the chosen ground for batters, wickets per innings and economy for bowlers.
-3. **Recent form**: the last five matches.
+3. **Recent form**: the last five matches, counting only the last two years of the data.
 
-Batting and bowling numbers use different formulas, so each signal is converted to a z-score across the 22 players before they are combined (head-to-head 0.3, venue 0.3, form 0.4). A player's Dream11 credit value acts as a prior, so players with little data still get a sensible rating instead of zero. Names are matched across the squad files, the stats caches and the scorecard names (`SA Yadav` and `Suryakumar Yadav` are the same player).
+Batting and bowling numbers use different formulas, so each signal is converted to a z-score across the 22 players before they are combined (head-to-head 0.3, venue 0.3, form 0.4). A player's Dream11 credit value acts as a prior, so players with little data still get a sensible rating instead of zero.
 
 The team is then chosen by checking every possible 11 (about 700,000 combinations, done with NumPy in well under a second) and keeping the highest-rated one that satisfies the Dream11 rules:
 
@@ -78,9 +78,12 @@ React app (Vite, Tailwind)  ──►  Flask API  ──►  pandas / NumPy on C
 Predict-11/
 ├── Backend/
 │   ├── app.py              Flask routes: predict, analyze, matches, points table, static files
-│   ├── team.py             The predictor: name matching, scoring, team selection
+│   ├── team.py             The predictor: scoring and team selection
+│   ├── stats.py            Loads and cleans the ball-by-ball data
+│   ├── update_data.py      Adds new matches from Cricsheet
+│   ├── build_stats.py      Builds the player stats cache from that data
 │   ├── tests/              pytest tests for the predictor rules and the API
-│   ├── Static/data/        Ball-by-ball CSV, player stats caches, schedule, points table, squads
+│   ├── Static/data/        Ball-by-ball CSV, match dates and venues, stats cache, schedule, points table, squads
 │   ├── Static/flags/       Team flag images
 │   ├── Teams/              One squad CSV per team (role, credits, overseas flag, scorecard name)
 │   └── team_logos/
@@ -140,6 +143,15 @@ pip install -r requirements-dev.txt
 python -m pytest
 ```
 
+After changing `deliveries.csv` or a squad file, rebuild the player stats:
+
+```bash
+cd Backend
+python build_stats.py
+```
+
+To add newly played matches first, download [ipl_json.zip](https://cricsheet.org/downloads/ipl_json.zip) from Cricsheet and run `python update_data.py path/to/ipl_json.zip`.
+
 In development the frontend calls `http://localhost:5000`. Set `VITE_API_URL` (for example in `Frontend/.env.local`) to point it at another backend.
 
 ## Deploy
@@ -153,16 +165,16 @@ Both halves are separate Vercel projects imported from this repository:
 
 ## Data and limitations
 
-- The ball-by-ball file covers IPL 2008 to 2025 (about 271,000 deliveries). The squads, schedule and points table are from the **2025 season**, and are kept as they are until the 2026 squads are known.
-- The venue and recent-form caches cover about 100 batters and 120 bowlers. Players outside them are rated mostly on their credit value.
+- The ball-by-ball file covers IPL 2008 to 2026 (about 296,000 deliveries). The squads are for **IPL 2027** (retentions and the December 2026 auction); the schedule and points table are still from the **2025 season**. Players who are new to the data have a placeholder credit value of 6.5, because Dream11 credits are not known yet.
+- 204 of the 252 squad players appear in the ball-by-ball data. The rest are rated on their credit value.
+- Match dates and venues come from [Cricsheet](https://cricsheet.org)'s IPL files.
 - The weights above are hand-picked and have not been backtested against real Dream11 scores.
 - Dream11's rules and credit values change between seasons, so check them against the app before relying on a team.
 
 ## Roadmap
 
-- Rebuild the stats caches from the raw ball-by-ball data so every squad player is covered (about a quarter of the squad players have no cached stats today)
+- Check the squads against the official IPL pages, and refresh the schedule and points table once IPL 2027 begins
 - Backtest the ratings against past matches and tune the weights, or try a learned model
-- Refresh the squads, schedule and points table once the 2026 squads are announced
 - Add pitch, toss and weather as extra signals
 - Add tests for the frontend and for the head-to-head numbers
 

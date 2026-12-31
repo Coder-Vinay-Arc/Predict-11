@@ -2,11 +2,11 @@ from flask import Flask, jsonify, request, send_from_directory, abort
 from werkzeug.exceptions import NotFound
 import requests
 from flask_cors import CORS
-import pandas as pd
 import numpy as np
 import json
 import os
 from functools import lru_cache
+from stats import load_deliveries as read_deliveries
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.path.join(BASE_DIR, 'Static', 'data')
@@ -142,8 +142,7 @@ def points_table():
 @lru_cache(maxsize=1)
 def load_deliveries():
     """Ball-by-ball data, read once and kept in memory"""
-    return pd.read_csv(os.path.join(DATA_DIR, 'deliveries.csv'),
-                       usecols=['batter', 'bowler', 'batsman_runs', 'extras_type', 'player_dismissed'])
+    return read_deliveries()
 
 @app.route('/analyze', methods=['POST'])
 def analyze():
@@ -165,11 +164,8 @@ def analyze():
     return jsonify(result)
 
 def analyze_batter_vs_bowler(df, batter_name, bowler_name):
-    # Filter only the relevant head-to-head deliveries
-    head_to_head = df[(df['batter'] == batter_name) & (df['bowler'] == bowler_name)].copy()
-
-    # Exclude extras that don't count as legal deliveries faced
-    head_to_head = head_to_head[~head_to_head['extras_type'].isin(['wides', 'legbyes', 'byes']) | head_to_head['extras_type'].isna()]
+    # The balls this batter faced from this bowler (wides are not faced)
+    head_to_head = df[(df['batter'] == batter_name) & (df['bowler'] == bowler_name) & df['faced']]
 
     if head_to_head.empty:
         return None
@@ -178,7 +174,7 @@ def analyze_batter_vs_bowler(df, batter_name, bowler_name):
     dot_balls = len(head_to_head[head_to_head['batsman_runs'] == 0])
     runs = head_to_head['batsman_runs'].sum()
     run_breakdown = head_to_head['batsman_runs'].value_counts().to_dict()
-    dismissals = head_to_head['player_dismissed'].eq(batter_name).sum()
+    dismissals = (head_to_head['wicket'] & head_to_head['player_dismissed'].eq(batter_name)).sum()
 
     strike_rate = (runs / total_balls) * 100 if total_balls else 0
     average = (runs / dismissals) if dismissals else runs
