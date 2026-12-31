@@ -44,13 +44,14 @@
 
 ## How the prediction works
 
-For every player in the two playing XIs the backend collects three signals from historical data:
+For every player in the two playing XIs the backend works out these signals from historical data:
 
 1. **Head-to-head**: how each batter has fared against the opposition's bowlers (strike rate, average, boundary %, dismissals), and how each bowler has fared against their batters (wickets, economy). Records with fewer than 6 balls are ignored.
 2. **Venue**: runs and strike rate per innings at the chosen ground for batters, wickets per innings and economy for bowlers.
 3. **Recent form**: the last five matches, counting only the last two years of the data.
+4. **Recent Dream11 points**: the average over the last ten matches.
 
-Batting and bowling numbers use different formulas, so each signal is converted to a z-score across the 22 players before they are combined (head-to-head 0.3, venue 0.3, form 0.4). A player's Dream11 credit value acts as a prior, so players with little data still get a sensible rating instead of zero.
+Each signal is converted to a z-score across the 22 players before they are combined: recent Dream11 points 0.75 and recent form 0.25. Head-to-head and venue are weighted 0 because they did not improve the picked teams in the backtest, so the chosen venue does not change the result at present. A player's Dream11 credit value acts as a prior, so players with little data still get a sensible rating instead of zero.
 
 The team is then chosen by checking every possible 11 (about 700,000 combinations, done with NumPy in well under a second) and keeping the highest-rated one that satisfies the Dream11 rules:
 
@@ -62,7 +63,7 @@ The two highest-rated players become the captain and vice-captain.
 
 ### Design choices
 
-- **Z-scores.** Batting and bowling numbers are on different scales, so each signal is standardised across the 22 players before the weights are applied.
+- **Z-scores.** The signals are on different scales, so each one is standardised across the 22 players before the weights are applied.
 - **Brute force over a knapsack solver.** With 22 players there are about 700,000 possible elevens. Checking all of them with NumPy takes well under a second and handles the credit, team and role limits together, so the answer is exactly the best valid team.
 - **Credits as a prior.** A player's credit value reflects how good Dream11 expects them to be, so it keeps thin-data players sensible.
 - **Relaxed rules as a last resort.** If the chosen XIs cannot satisfy the role limits, the limits are relaxed instead of returning no team.
@@ -82,6 +83,7 @@ Predict-11/
 │   ├── stats.py            Loads and cleans the ball-by-ball data
 │   ├── update_data.py      Adds new matches from Cricsheet
 │   ├── build_stats.py      Builds the player stats cache from that data
+│   ├── backtest.py         Scores past predictions with Dream11 points
 │   ├── tests/              pytest tests for the predictor rules and the API
 │   ├── Static/data/        Ball-by-ball CSV, match dates and venues, stats cache, schedule, points table, squads
 │   ├── Static/flags/       Team flag images
@@ -150,6 +152,8 @@ cd Backend
 python build_stats.py
 ```
 
+To measure the predictions on past matches, run `python backtest.py path/to/ipl_json.zip 100`.
+
 To add newly played matches first, download [ipl_json.zip](https://cricsheet.org/downloads/ipl_json.zip) from Cricsheet and run `python update_data.py path/to/ipl_json.zip`.
 
 In development the frontend calls `http://localhost:5000`. Set `VITE_API_URL` (for example in `Frontend/.env.local`) to point it at another backend.
@@ -168,13 +172,13 @@ Both halves are separate Vercel projects imported from this repository:
 - The ball-by-ball file covers IPL 2008 to 2026 (about 296,000 deliveries). The squads are for **IPL 2027** (retentions and the December 2026 auction); the schedule and points table are still from the **2025 season**. Players who are new to the data have a placeholder credit value of 6.5, because Dream11 credits are not known yet.
 - 204 of the 252 squad players appear in the ball-by-ball data. The rest are rated on their credit value.
 - Match dates and venues come from [Cricsheet](https://cricsheet.org)'s IPL files.
-- The weights above are hand-picked and have not been backtested against real Dream11 scores.
+- On the latest 100 matches the rating (without credits) scored 776 Dream11 points a match on average, against 779 for simply picking the best recent fantasy average, 741 for the earlier hand-picked weights and 672 for a random valid team. The best possible eleven averaged 1231. The credit prior has not been backtested, because credit values of past seasons are not known.
 - Dream11's rules and credit values change between seasons, so check them against the app before relying on a team.
 
 ## Roadmap
 
 - Check the squads against the official IPL pages, and refresh the schedule and points table once IPL 2027 begins
-- Backtest the ratings against past matches and tune the weights, or try a learned model
+- Find signals that beat the recent fantasy average (batting order, opposition, pitch, toss), or try a learned model
 - Add pitch, toss and weather as extra signals
 - Add tests for the frontend and for the head-to-head numbers
 

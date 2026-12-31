@@ -1,6 +1,6 @@
 # Predict-11 Backend
 
-Flask API that predicts a Dream11 team for an IPL match, using ball-by-ball history (head-to-head, venue and recent form).
+Flask API that predicts a Dream11 team for an IPL match, using ball-by-ball history (recent form and recent Dream11 points).
 
 ## Run locally
 

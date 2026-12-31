@@ -18,7 +18,9 @@ MAX_PER_TEAM = 7
 ROLE_LIMITS = {'WK': (1, 4), 'BAT': (3, 6), 'AR': (1, 4), 'BOWL': (3, 6)}
 
 # How much each part of the analysis counts in a player's rating
-WEIGHTS = {'h2h': 0.3, 'venue': 0.3, 'form': 0.4, 'credits': 0.5}
+# Chosen with backtest.py on IPL 2023-24. Head-to-head and venue did not improve the picked teams there,
+# so they are worked out but currently carry no weight.
+WEIGHTS = {'h2h': 0.0, 'venue': 0.0, 'form': 0.25, 'points': 0.75, 'credits': 0.5}
 
 MIN_H2H_BALLS = 6   # ignore head-to-head records with fewer balls than this
 MIN_VENUE_INNINGS = 2
@@ -61,7 +63,7 @@ def sum_per_combination(values, combos):
 class Dream11Predictor:
     # Data read from disk never changes while the server runs, so it is loaded once and shared
     _static_cache = {}
-    _STATIC_FIELDS = ('batter_data', 'bowler_data', 'teams_data', 'squad_index')
+    _STATIC_FIELDS = ('batter_data', 'bowler_data', 'points_data', 'teams_data', 'squad_index')
 
     def __init__(self, stats_path, teams_folder_path):
         cache_key = (stats_path, teams_folder_path)
@@ -78,6 +80,7 @@ class Dream11Predictor:
         with open(stats_path, 'r', encoding='utf-8') as f:
             stats = json.load(f)
         self.batter_data, self.bowler_data = stats['batters'], stats['bowlers']
+        self.points_data = stats['points']
 
         self.teams_data = {}
         self.load_teams_data(teams_folder_path)
@@ -219,6 +222,13 @@ class Dream11Predictor:
                 economy = np.mean([g['runs'] / g['balls'] * 6 for g in games])
                 self.set_part(player, 'form_bowl', wickets * 5 + (10 - min(economy, 10)))
 
+    def analyze_recent_points(self, players):
+        """Average Dream11 points of each player's latest matches"""
+        for player in players:
+            points = self.points_data.get(self.player_id(player))
+            if points:
+                self.set_part(player, 'points', np.mean(points))
+
     @staticmethod
     def z_scores(values):
         """How far each value is from the average, in standard deviations (0 when there is too little data)"""
@@ -324,6 +334,7 @@ class Dream11Predictor:
         self.analyze_head_to_head(team2_players, team1_players)  # Analyze in reverse too
         self.analyze_venue_performance(venue, all_players)
         self.analyze_recent_form(all_players)
+        self.analyze_recent_points(all_players)
         self.compute_ratings(all_players)
 
         # Select the best team

@@ -1,87 +1,87 @@
 {
   "players": [
     {
-      "name": "Jos Buttler",
+      "name": "Shubman Gill",
       "team": "GT",
-      "role": "Wicketkeeper",
+      "role": "Batsman",
       "credit": 9.0,
-      "score": 65.98
+      "score": 76.83
     },
     {
       "name": "Sai Sudharsan",
       "team": "GT",
       "role": "Batsman",
       "credit": 9.0,
-      "score": 65.83
+      "score": 75.96
     },
     {
-      "name": "Surya Kumar Yadav",
-      "team": "MI",
-      "role": "Batsman",
-      "credit": 9.0,
-      "score": 65.07
-    },
-    {
-      "name": "Shubman Gill",
+      "name": "Jos Buttler",
       "team": "GT",
-      "role": "Batsman",
+      "role": "Wicketkeeper",
       "credit": 9.0,
-      "score": 61.01
-    },
-    {
-      "name": "Jasprit Bumrah",
-      "team": "MI",
-      "role": "Bowler",
-      "credit": 9.0,
-      "score": 58.64
-    },
-    {
-      "name": "Rashid Khan",
-      "team": "GT",
-      "role": "Bowler",
-      "credit": 8.0,
-      "score": 57.95
+      "score": 66.02
     },
     {
       "name": "N. Tilak Varma",
       "team": "MI",
       "role": "Batsman",
       "credit": 8.5,
-      "score": 56.95
-    },
-    {
-      "name": "Prasidh Krishna",
-      "team": "GT",
-      "role": "Bowler",
-      "credit": 9.0,
-      "score": 54.32
+      "score": 58.63
     },
     {
       "name": "Kagiso Rabada",
       "team": "GT",
       "role": "Bowler",
       "credit": 7.5,
-      "score": 52.89
+      "score": 58.03
     },
     {
-      "name": "Matheesha Pathirana",
+      "name": "Rohit Sharma",
       "team": "MI",
+      "role": "Batsman",
+      "credit": 8.5,
+      "score": 55.4
+    },
+    {
+      "name": "Surya Kumar Yadav",
+      "team": "MI",
+      "role": "Batsman",
+      "credit": 9.0,
+      "score": 50.32
+    },
+    {
+      "name": "Rashid Khan",
+      "team": "GT",
       "role": "Bowler",
       "credit": 8.0,
-      "score": 52.88
+      "score": 50.15
     },
     {
-      "name": "Will Jacks",
+      "name": "Prasidh Krishna",
+      "team": "GT",
+      "role": "Bowler",
+      "credit": 9.0,
+      "score": 49.43
+    },
+    {
+      "name": "Mohammed Siraj",
+      "team": "GT",
+      "role": "Bowler",
+      "credit": 8.5,
+      "score": 49.09
+    },
+    {
+      "name": "Shardul Thakur",
       "team": "MI",
       "role": "All-Rounder",
-      "credit": 7.0,
-      "score": 47.26
+      "credit": 7.5,
+      "score": 48.23
     }
   ],
-  "total_credits": 93.0,
-  "foreign_count": 5,
+  "total_credits": 93.5,
+  "foreign_count": 3,
   "match": "Mumbai Indians vs Gujarat Titans",
   "venue": "Wankhede Stadium, Mumbai",
-  "captain": "Jos Buttler",
+  "captain": "Shubman Gill",
   "vice_captain": "Sai Sudharsan"
 }

@@ -9,7 +9,7 @@ export default function Home() {
           IPL Fantasy Team Predictor
         </h1>
         <p className="mx-auto mt-6 max-w-2xl text-lg font-semibold text-white/90 drop-shadow">
-          Predict the best Dream11 XI for any IPL match, using head-to-head records, venue history and recent form.
+          Predict the best Dream11 XI for any IPL match, using each player's recent form and fantasy points.
         </p>
         <Link to="/fantasy" className="btn mt-10 border-2 border-white text-lg uppercase tracking-widest">
           Create Your Team
